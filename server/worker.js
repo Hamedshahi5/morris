@@ -51,7 +51,7 @@ export class GameRoom {
   constructor(state,env){this.state=state;this.env=env;}
   async load(){
     if(!this.data){
-      this.data=await this.state.storage.get("data")||{game:freshGame(),tokens:{}};
+      this.data=await this.state.storage.get("data")||{game:freshGame(),tokens:{},names:{},chat:[]}; this.data.names=this.data.names||{}; this.data.chat=this.data.chat||[];
     }
     return this.data;
   }
@@ -61,7 +61,7 @@ export class GameRoom {
     for(const ws of this.state.getWebSockets()){
       const a=ws.deserializeAttachment();if(a&&a.player)online[a.player]=true;
     }
-    return{game:this.data.game,online,joined:{1:!!this.data.tokens[1],2:!!this.data.tokens[2]}};
+    return{game:this.data.game,online,joined:{1:!!this.data.tokens[1],2:!!this.data.tokens[2]},names:this.data.names,chat:this.data.chat};
   }
   broadcast(){
     const msg=JSON.stringify({type:"state",...this.publicState()});
@@ -71,7 +71,7 @@ export class GameRoom {
     const url=new URL(request.url);
     if(url.pathname!=="/ws")return new Response("not found",{status:404});
     if(request.headers.get("Upgrade")!=="websocket")return new Response("websocket required",{status:426});
-    const token=(url.searchParams.get("token")||"").slice(0,64);
+    const token=(url.searchParams.get("token")||"").slice(0,64); const rawName=(url.searchParams.get("name")||"").replace(/[\u0000-\u001f<>]/g,"").trim().slice(0,24);
     if(token.length<8)return new Response("bad token",{status:400});
     await this.load();
     let player=0;
@@ -80,6 +80,7 @@ export class GameRoom {
     else if(!this.data.tokens[1]){player=1;this.data.tokens[1]=token;}
     else if(!this.data.tokens[2]){player=2;this.data.tokens[2]=token;}
     else return new Response("room full",{status:403});
+    if(rawName)this.data.names[player]=rawName;
     await this.save();
     const pair=new WebSocketPair();
     const client=pair[0],server=pair[1];
@@ -97,6 +98,37 @@ export class GameRoom {
     if(msg.type==="click"){
       if(!this.data.tokens[1]||!this.data.tokens[2])return; // wait for opponent
       if(applyClick(this.data.game,a.player,msg.i)){await this.save();this.broadcast();}
+      return;
+    }
+    if(msg.type==="name"){
+      const n=String(msg.name||"").replace(/[\u0000-\u001f<>]/g,"").trim().slice(0,24);
+      if(n){this.data.names[a.player]=n;await this.save();this.broadcast();}
+      return;
+    }
+    if(msg.type==="typing"){
+      const out=JSON.stringify({type:"typing",from:a.player});
+      for(const s2 of this.state.getWebSockets()){const a2=s2.deserializeAttachment();if(a2&&a2.player!==a.player){try{s2.send(out);}catch(e){}}}
+      return;
+    }
+    if(msg.type==="chat"){
+      const text=String(msg.text||"").trim().slice(0,300);
+      if(!text)return;
+      const now=Date.now();
+      a.chatTimes=(a.chatTimes||[]).filter(t=>now-t<10000);
+      if(a.chatTimes.length>=8)return;
+      a.chatTimes.push(now);try{ws.serializeAttachment(a);}catch(e){}
+      const entry={from:a.player,name:this.data.names[a.player]||"",text,ts:now};
+      this.data.chat.push(entry);this.data.chat=this.data.chat.slice(-50);
+      await this.save();
+      const out=JSON.stringify({type:"chat",entry});
+      for(const s2 of this.state.getWebSockets()){try{s2.send(out);}catch(e){}}
+      return;
+    }
+    if(msg.type==="leave"){
+      delete this.data.tokens[a.player];delete this.data.names[a.player];
+      this.data.game=freshGame();this.data.chat=[];
+      await this.save();this.broadcast();
+      try{ws.close(1000,"left");}catch(e){}
       return;
     }
     if(msg.type==="reset"){
