@@ -23,7 +23,26 @@ button:hover{border-color:var(--gold)}button.on{background:var(--gold);color:#17
 .score{display:flex;gap:22px;color:var(--muted);margin-top:12px;flex-wrap:wrap;justify-content:center}
 .score b{color:var(--text)} .dot{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;margin-inline-end:5px}
 footer{color:#6f6a5c;margin-top:22px;font-size:13px;text-align:center}
-.helpBtn{position:fixed;top:14px;inset-inline-end:14px;width:56px;height:56px;border-radius:50%;background:linear-gradient(145deg,#f3d27a,#d4af37 55%,#a97f1f);border:2px solid #f3d27a;box-shadow:0 4px 16px rgba(212,175,55,.45);cursor:pointer;z-index:20;display:flex;align-items:center;justify-content:center;padding:0}#resetBtn{position:fixed;bottom:18px;inset-inline-start:18px;z-index:20;background:var(--gold);color:#111;border:0;border-radius:999px;padding:14px 22px;font-weight:800;font-size:16px;cursor:pointer;box-shadow:0 6px 24px rgba(0,0,0,.5)}</style>
+.helpBtn{position:fixed;top:14px;inset-inline-end:14px;width:56px;height:56px;border-radius:50%;background:linear-gradient(145deg,#f3d27a,#d4af37 55%,#a97f1f);border:2px solid #f3d27a;box-shadow:0 4px 16px rgba(212,175,55,.45);cursor:pointer;z-index:20;display:flex;align-items:center;justify-content:center;padding:0}#resetBtn{position:fixed;bottom:18px;inset-inline-start:18px;z-index:20;background:var(--gold);color:#111;border:0;border-radius:999px;padding:14px 22px;font-weight:800;font-size:16px;cursor:pointer;box-shadow:0 6px 24px rgba(0,0,0,.5)}
+#chatBox{display:none;width:min(92vw,560px);margin-top:12px;background:var(--panel);border:1px solid #3a3524;border-radius:16px;padding:10px}
+#chatLog{max-height:180px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:4px}
+.chatMsg{max-width:82%;padding:8px 12px;border-radius:14px;line-height:1.6;word-break:break-word}
+.chatMsg.me{align-self:flex-start;background:var(--gold);color:#171204}
+.chatMsg.them{align-self:flex-end;background:#26262e;color:var(--text)}
+.chatMsg b{display:block;font-size:11px;opacity:.75}
+#chatRow{display:flex;gap:8px;margin-top:8px}
+#chatInput{flex:1;background:#0f0f12;color:var(--text);border:1px solid #3a3524;border-radius:999px;padding:11px 16px;font:inherit}
+#typingLine{min-height:20px;color:var(--muted);font-size:13px;padding:2px 6px}
+#newMsgBtn{display:none;width:100%;margin-top:6px;background:var(--gold);color:#111;font-weight:800}
+body.onlineStarted h1,body.onlineStarted .sub,body.onlineStarted .bar,body.onlineStarted footer,body.onlineStarted #invite{display:none!important}
+body.onlineStarted{padding-top:8px}
+body.onlineStarted #board{width:min(92vw,480px)}
+#leaveBtn{display:none;position:fixed;bottom:18px;inset-inline-end:18px;z-index:20;background:#26262e;color:var(--text);border:1px solid var(--gold);border-radius:999px;padding:14px 20px;font-weight:800;cursor:pointer}
+body.onlineStarted #leaveBtn{display:block}
+body.onlineStarted #chatBox{display:block}
+.turnName{color:var(--gold2)!important;font-weight:800}
+#nameModal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:40;align-items:center;justify-content:center;padding:18px}
+</style>
 </head>
 <body>
 <h1 id="title">دوز نه‌تایی</h1>
@@ -42,6 +61,18 @@ footer{color:#6f6a5c;margin-top:22px;font-size:13px;text-align:center}
   <span><span class="dot" style="background:var(--gold)"></span><span id="name1"></span>: <b id="count1"></b></span>
   <span><span class="dot" style="background:#26262e;border:1px solid #cfc7ae"></span><span id="name2"></span>: <b id="count2"></b></span>
 </div>
+<div id="chatBox">
+  <div id="chatLog"></div>
+  <div id="typingLine"></div>
+  <button id="newMsgBtn">پیام تازه ↓</button>
+  <div id="chatRow"><input id="chatInput" maxlength="300" placeholder="پیام بنویس…"><button id="chatSend">ارسال</button></div>
+</div>
+<button id="leaveBtn">خروج</button>
+<div id="nameModal"><div style="background:var(--panel);border:1px solid var(--gold);border-radius:18px;max-width:380px;width:100%;padding:22px;text-align:center">
+<h2 style="color:var(--gold);margin-top:0">اسمت چیه؟</h2>
+<input id="nameInput" maxlength="24" placeholder="نام تو" style="width:100%;padding:13px;border-radius:12px;border:1px solid #3a3524;background:#0f0f12;color:var(--text);font:inherit;text-align:center">
+<button id="nameOk" style="width:100%;margin-top:12px;padding:13px;border-radius:12px;background:var(--gold);border:0;font-weight:800;cursor:pointer">شروع بازی</button>
+</div></div>
 <footer id="foot"></footer>
 <script>
 "use strict";
@@ -57,6 +88,7 @@ const T={
    foot:"Built with vibe coding ✨"}
 };
 let lang="fa", vsAI=true, online=false, myPlayer=0, ws=null, oppJoined=false, oppOnline=false;
+let myName=localStorage.getItem("morris-name")||"", oppName="", chatMsgs=[], typingUntil=0, pendingRoom=null;
 let reconnecting=false, reconnectTimer=null, reconnectDelay=1000, pingTimer=null, onlineRoom="", onlineToken="";
 const ONLINE_WS="wss://morris-online.o8jmoayb87zsv-hymnje7vqj.workers.dev/ws";
 let board, toPlace, turn, selected, mustRemove, winner, aiBusy, quietMoves;
@@ -138,13 +170,14 @@ function click(i){
   if(selected!==null&&board[i]===0&&destinations(board,turn,selected,true).includes(i)){
     board[selected]=0;board[i]=turn;afterAction(i);}
 }
-function pname(p){const t=T[lang];if(online)return p===myPlayer?t.youOnline+" ("+(p===1?t.p1:t.p2)+")":t.opp+" ("+(p===1?t.p1:t.p2)+")";return vsAI?(p===1?t.you:t.cpu):(p===1?t.p1:t.p2);}
+function pname(p){const t=T[lang];if(online){const n=p===myPlayer?myName:oppName;return (n||(p===myPlayer?t.youOnline:t.opp))+" ("+(p===1?t.p1:t.p2)+")";}return vsAI?(p===1?t.you:t.cpu):(p===1?t.p1:t.p2);}
 function render(){
+  document.body.classList.toggle("onlineStarted",online&&oppJoined);
   const t=T[lang];document.documentElement.lang=lang;document.documentElement.dir=t.dir;
   document.getElementById("title").textContent=t.title;document.getElementById("subtitle").textContent=t.sub;modeAI.textContent=t.ai;mode2P.textContent=t.two;modeOnline.textContent=t.online;
   resetBtn.textContent=t.reset;langBtn.textContent=lang==="fa"?"English":"فارسی";foot.textContent=t.foot;
   modeAI.classList.toggle("on",vsAI&&!online);mode2P.classList.toggle("on",!vsAI&&!online);modeOnline.classList.toggle("on",online);
-  name1.textContent=pname(1);name2.textContent=pname(2);
+  name1.textContent=pname(1);name2.textContent=pname(2);name1.className=turn===1&&!winner?"turnName":"";name2.className=turn===2&&!winner?"turnName":"";
   count1.textContent=`${count(1)}${toPlace[0]?" +"+toPlace[0]:""}`;
   count2.textContent=`${count(2)}${toPlace[1]?" +"+toPlace[1]:""}`;
   document.getElementById("status").textContent=online&&reconnecting?t.reconnecting:online&&!oppJoined?t.wait:online&&oppJoined&&!oppOnline&&!winner?t.oppGone:winner===-1?t.draw:winner?t.win(pname(winner)):aiBusy?t.thinking:mustRemove?t.remove(pname(turn))
@@ -171,11 +204,11 @@ function leaveOnline(){
   if(pingTimer){clearInterval(pingTimer);pingTimer=null;}
   if(ws){ws.onclose=null;ws.onerror=null;try{ws.close();}catch(e){}ws=null;}
   online=false;myPlayer=0;oppJoined=false;oppOnline=false;reconnecting=false;reconnectDelay=1000;onlineRoom="";onlineToken="";
-  document.getElementById("invite").style.display="none";
+  document.getElementById("invite").style.display="none";chatMsgs=[];oppName="";
 }
 function connectOnline(){
   if(!online||!onlineRoom||!onlineToken)return;
-  ws=new WebSocket(ONLINE_WS+"?room="+encodeURIComponent(onlineRoom)+"&token="+encodeURIComponent(onlineToken));
+  ws=new WebSocket(ONLINE_WS+"?room="+encodeURIComponent(onlineRoom)+"&token="+encodeURIComponent(onlineToken)+"&name="+encodeURIComponent(myName));
   const sock=ws;
   ws.onopen=()=>{ if(sock!==ws)return;
     if(pingTimer)clearInterval(pingTimer);
@@ -189,6 +222,10 @@ function connectOnline(){
       mustRemove=m.game.mustRemove;winner=m.game.winner;quietMoves=m.game.quietMoves;}
     if(m.joined)oppJoined=!!(m.joined[1]&&m.joined[2]);
     if(m.online&&myPlayer)oppOnline=!!m.online[3-myPlayer];
+    if(m.names&&myPlayer){oppName=m.names[3-myPlayer]||oppName;if(m.names[myPlayer])myName=m.names[myPlayer];}
+    if(m.chat){chatMsgs=m.chat;renderChat(true);}
+    if(m.type==="chat"&&m.entry){chatMsgs.push(m.entry);renderChat(m.entry.from===myPlayer);}
+    if(m.type==="typing"){typingUntil=Date.now()+2500;renderTyping();}
     render();
   };
   ws.onerror=()=>{try{sock.close();}catch(e){}};
@@ -220,14 +257,65 @@ function startOnline(room){
   connectOnline();
   render();
 }
+function renderTyping(){
+  const el=document.getElementById("typingLine");
+  el.textContent=Date.now()<typingUntil?((oppName||T[lang].opp)+" داره می‌نویسه…"):"";
+  if(Date.now()<typingUntil)setTimeout(renderTyping,2600);
+}
+function renderChat(scroll){
+  const log=document.getElementById("chatLog");
+  const nearBottom=log.scrollHeight-log.scrollTop-log.clientHeight<80;
+  log.innerHTML="";
+  for(const e of chatMsgs){
+    const d=document.createElement("div");
+    d.className="chatMsg "+(e.from===myPlayer?"me":"them");
+    const b=document.createElement("b");b.textContent=e.name||(e.from===myPlayer?myName:oppName)||"";
+    d.appendChild(b);d.appendChild(document.createTextNode(e.text));
+    log.appendChild(d);
+  }
+  if(scroll||nearBottom){log.scrollTop=log.scrollHeight;document.getElementById("newMsgBtn").style.display="none";}
+  else document.getElementById("newMsgBtn").style.display="block";
+}
+document.getElementById("newMsgBtn").onclick=()=>renderChat(true);
+function sendChat(){
+  const inp=document.getElementById("chatInput");
+  const text=inp.value.trim().slice(0,300);
+  if(!text||!ws||ws.readyState!==1)return;
+  ws.send(JSON.stringify({type:"chat",text}));inp.value="";
+}
+document.getElementById("chatSend").onclick=sendChat;
+document.getElementById("chatInput").addEventListener("keydown",e=>{if(e.key==="Enter")sendChat();});
+let lastTyping=0;
+document.getElementById("chatInput").addEventListener("input",()=>{
+  const now=Date.now();
+  if(ws&&ws.readyState===1&&now-lastTyping>1500){lastTyping=now;ws.send(JSON.stringify({type:"typing"}));}
+});
+document.getElementById("leaveBtn").onclick=()=>{
+  if(ws&&ws.readyState===1)ws.send(JSON.stringify({type:"leave"}));
+  setTimeout(()=>{leaveOnline();vsAI=true;history.replaceState(null,"",location.pathname);chatMsgs=[];renderChat(true);reset();},150);
+};
+function askNameThen(room){
+  pendingRoom=room;
+  const modal=document.getElementById("nameModal");
+  const inp=document.getElementById("nameInput");
+  inp.value=myName;modal.style.display="flex";setTimeout(()=>inp.focus(),50);
+}
+document.getElementById("nameOk").onclick=()=>{
+  const inp=document.getElementById("nameInput");
+  myName=inp.value.trim().slice(0,24)||"بازیکن";
+  localStorage.setItem("morris-name",myName);
+  document.getElementById("nameModal").style.display="none";
+  startOnline(pendingRoom);
+};
+document.getElementById("nameInput").addEventListener("keydown",e=>{if(e.key==="Enter")document.getElementById("nameOk").click();});
 modeAI.onclick=()=>{leaveOnline();vsAI=true;history.replaceState(null,"",location.pathname);reset();};
 mode2P.onclick=()=>{leaveOnline();vsAI=false;history.replaceState(null,"",location.pathname);reset();};
-modeOnline.onclick=()=>startOnline(null);
+modeOnline.onclick=()=>askNameThen(null);
 resetBtn.onclick=()=>{if(online&&ws&&ws.readyState===1)ws.send(JSON.stringify({type:"reset"}));else reset();};
 langBtn.onclick=()=>{lang=lang==="fa"?"en":"fa";render();};
 reset();
 const startRoom=new URLSearchParams(location.search).get("room");
-if(startRoom)startOnline(startRoom.toUpperCase());
+if(startRoom)askNameThen(startRoom.toUpperCase());
 </script>
 <button class="helpBtn" id="helpBtn" aria-label="راهنما"><svg viewBox="5.5 4.5 13 16" width="34" height="42" fill="none" stroke="#1a1608" stroke-width="2.6" stroke-linecap="round"><path d="M9.2 9a2.8 2.8 0 1 1 4.1 2.5c-.9.4-1.3 1-1.3 2.2"/><circle cx="12" cy="17.6" r="1" fill="#1a1608" stroke="none"/></svg></button>
 <div id="helpModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:30;align-items:center;justify-content:center;padding:18px">
