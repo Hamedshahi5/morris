@@ -53,7 +53,7 @@ body.onlineStarted #resetBtn{bottom:86px}
 .danmaku b{opacity:.75;font-size:12px;margin-inline-end:6px}
 @keyframes danmakuFly{0%{transform:translateX(0);opacity:0}6%{opacity:1}88%{opacity:1}100%{transform:translateX(calc(-100vw - 100%));opacity:0}}
 @media (prefers-reduced-motion:reduce){.danmaku{animation-duration:0.01s}}
-</style>
+.soundBtn{position:fixed;top:14px;inset-inline-end:82px;width:56px;height:56px;border-radius:50%;background:linear-gradient(145deg,#f3d27a,#d4af37 55%,#a97f1f);border:2px solid #f3d27a;box-shadow:0 4px 16px rgba(212,175,55,.45);cursor:pointer;z-index:20;display:flex;align-items:center;justify-content:center;padding:0}</style>
 </head>
 <body>
 <h1 id="title">دوز نه‌تایی</h1>
@@ -103,6 +103,59 @@ let lang="fa", vsAI=true, online=false, myPlayer=0, ws=null, oppJoined=false, op
 let myName=localStorage.getItem("morris-name")||"", oppName="", chatMsgs=[], typingUntil=0, pendingRoom=null;
 let reconnecting=false, reconnectTimer=null, reconnectDelay=1000, pingTimer=null, onlineRoom="", onlineToken="";
 const ONLINE_WS="wss://morris-online.o8jmoayb87zsv-hymnje7vqj.workers.dev/ws";
+
+// --- Sound (WebAudio, no external files) ---
+let soundOn=localStorage.getItem("morris-sound")!=="off", audioCtx=null, masterGain=null;
+function ensureAudio(){
+  if(!soundOn)return null;
+  try{
+    if(!audioCtx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;
+      audioCtx=new AC();
+      const comp=audioCtx.createDynamicsCompressor();
+      comp.threshold.value=-12;comp.ratio.value=8;comp.connect(audioCtx.destination);
+      masterGain=audioCtx.createGain();masterGain.gain.value=1;masterGain.connect(comp);}
+    if(audioCtx.state==="suspended")audioCtx.resume();
+    return audioCtx;
+  }catch(e){return null;}
+}
+function thock(freq,dur,vol){
+  const ctx=ensureAudio();if(!ctx)return;const t=ctx.currentTime;
+  const osc=ctx.createOscillator(),g=ctx.createGain();
+  osc.type="sine";osc.frequency.setValueAtTime(freq,t);
+  osc.frequency.exponentialRampToValueAtTime(Math.max(40,freq*0.55),t+dur);
+  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+  osc.connect(g);g.connect(masterGain);osc.start(t);osc.stop(t+dur+0.02);
+  const len=Math.floor(ctx.sampleRate*0.05),buf=ctx.createBuffer(1,len,ctx.sampleRate),d=buf.getChannelData(0);
+  for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.exp(-40*i/ctx.sampleRate);
+  const noise=ctx.createBufferSource();noise.buffer=buf;
+  const ng=ctx.createGain();ng.gain.setValueAtTime(vol*0.7,t);ng.gain.exponentialRampToValueAtTime(0.001,t+0.08);
+  noise.connect(ng);ng.connect(masterGain);noise.start(t);
+}
+function tone(freq,dur,delay,vol,type){
+  const ctx=ensureAudio();if(!ctx)return;const t=ctx.currentTime+(delay||0);
+  const osc=ctx.createOscillator(),g=ctx.createGain();
+  osc.type=type||"triangle";osc.frequency.value=freq;
+  g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol||0.5,t+0.02);
+  g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+  osc.connect(g);g.connect(masterGain);osc.start(t);osc.stop(t+dur+0.02);
+}
+const sfx={
+  place(){thock(140,0.35,1.0);},
+  capture(){thock(90,0.5,1.2);tone(70,0.4,0.02,0.8,"sine");},
+  mill(){tone(660,0.16,0,0.55);tone(880,0.28,0.13,0.6);},
+  win(){[523,659,784,1047].forEach((f,i)=>tone(f,0.32,i*0.15,0.6));},
+  lose(){[392,330,262,196].forEach((f,i)=>tone(f,0.36,i*0.17,0.55));}
+};
+function playWinLose(w){
+  if(!w||w===-1)return;
+  if(online)sfx[w===myPlayer?"win":"lose"]();
+  else if(vsAI)sfx[w===1?"win":"lose"]();
+  else sfx.win();
+}
+const ICON_SOUND_ON='<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#1a1608" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z" fill="#1a1608"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.4 5.6a9 9 0 0 1 0 12.8"/></svg>';
+const ICON_SOUND_OFF='<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#1a1608" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z" fill="#1a1608"/><path d="m16 9 6 6M22 9l-6 6"/></svg>';
+function renderSoundBtn(){const b=document.getElementById("soundBtn");if(b)b.innerHTML=soundOn?ICON_SOUND_ON:ICON_SOUND_OFF;}
+document.addEventListener("pointerdown",()=>ensureAudio(),{passive:true});
 let board, toPlace, turn, selected, mustRemove, winner, aiBusy, quietMoves;
 function reset(){board=Array(24).fill(0);toPlace=[9,9];turn=1;selected=null;mustRemove=false;winner=0;aiBusy=false;quietMoves=0;render();}
 const count=p=>board.filter(v=>v===p).length;
@@ -149,25 +202,26 @@ function search(state,p,depth,alpha=-Infinity,beta=Infinity){
 }
 function aiMove(){
   const state={b:board.slice(),place:toPlace.slice()};
-  const moves=legalMoves(board,2,toPlace[1]); if(!moves.length){winner=1;render();return;}
+  const moves=legalMoves(board,2,toPlace[1]); if(!moves.length){winner=1;playWinLose(1);render();return;}
   const depth=3;
   let best=-Infinity,cands=[];
   for(const m of moves){const s=search(applyMove(state,2,m),1,depth-1)+Math.random()*4;
     if(s>best+0.001){best=s;cands=[m];}else if(Math.abs(s-best)<=0.001)cands.push(m);}
   const m=cands[Math.floor(Math.random()*cands.length)];
   const next=applyMove(state,2,m);board=next.b;toPlace=next.place;selected=null;mustRemove=false;
+  sfx.place();if(m.remove!==null){sfx.mill();setTimeout(()=>sfx.capture(),180);}
   finishTurn(m.remove!==null);
 }
 function finishTurn(captured){
   if(toPlace[0]===0&&toPlace[1]===0)quietMoves=captured?0:quietMoves+1;
   if(quietMoves>=100){winner=-1;render();return;}
   const other=3-turn;
-  if(toPlace[other-1]===0&&(count(other)<3||legalMoves(board,other,0).length===0)){winner=turn;render();return;}
+  if(toPlace[other-1]===0&&(count(other)<3||legalMoves(board,other,0).length===0)){winner=turn;playWinLose(winner);render();return;}
   turn=other;render();
   if(vsAI&&turn===2&&!winner){aiBusy=true;render();setTimeout(()=>{aiBusy=false;aiMove();},450);}
 }
 function afterAction(i){
-  if(inMill(board,i,turn)&&count(3-turn)>0){mustRemove=true;selected=null;render();}
+  if(inMill(board,i,turn)&&count(3-turn)>0){sfx.mill();mustRemove=true;selected=null;render();}
   else{selected=null;finishTurn(false);}
 }
 function click(i){
@@ -176,11 +230,11 @@ function click(i){
     ws.send(JSON.stringify({type:"click",i}));return;
   }
   if(winner||aiBusy||(vsAI&&turn===2))return;
-  if(mustRemove){if(board[i]===3-turn&&removable(board,3-turn).includes(i)){board[i]=0;mustRemove=false;finishTurn(true);}return;}
-  if(toPlace[turn-1]>0){if(board[i]===0){board[i]=turn;toPlace[turn-1]--;afterAction(i);}return;}
+  if(mustRemove){if(board[i]===3-turn&&removable(board,3-turn).includes(i)){board[i]=0;mustRemove=false;sfx.capture();finishTurn(true);}return;}
+  if(toPlace[turn-1]>0){if(board[i]===0){board[i]=turn;toPlace[turn-1]--;sfx.place();afterAction(i);}return;}
   if(board[i]===turn){selected=i;render();return;}
   if(selected!==null&&board[i]===0&&destinations(board,turn,selected,true).includes(i)){
-    board[selected]=0;board[i]=turn;afterAction(i);}
+    board[selected]=0;board[i]=turn;sfx.place();afterAction(i);}
 }
 function pname(p){const t=T[lang];if(online){const n=p===myPlayer?myName:oppName;return (n||(p===myPlayer?t.youOnline:t.opp))+" ("+(p===1?t.p1:t.p2)+")";}return vsAI?(p===1?t.you:t.cpu):(p===1?t.p1:t.p2);}
 function render(){
@@ -230,8 +284,20 @@ function connectOnline(){
     if(sock!==ws)return;
     const m=JSON.parse(e.data);
     if(m.type==="welcome"){myPlayer=m.you;reconnecting=false;reconnectDelay=1000;}
-    if(m.game){board=m.game.board;toPlace=m.game.toPlace;turn=m.game.turn;selected=m.game.selected;
-      mustRemove=m.game.mustRemove;winner=m.game.winner;quietMoves=m.game.quietMoves;}
+    if(m.game){const prevBoard=board?board.slice():null,prevMust=mustRemove,prevWinner=winner;
+      board=m.game.board;toPlace=m.game.toPlace;turn=m.game.turn;selected=m.game.selected;
+      mustRemove=m.game.mustRemove;winner=m.game.winner;quietMoves=m.game.quietMoves;
+      if(prevBoard&&m.type!=="welcome"&&prevBoard.join()!==board.join()){
+        const before=[0,0,0],after=[0,0,0];
+        prevBoard.forEach(v=>before[v]++);board.forEach(v=>after[v]++);
+        const captured=after[1]<before[1]||after[2]<before[2];
+        const placed=after[1]>before[1]||after[2]>before[2];
+        const moved=!placed&&!captured;
+        if(placed||moved)sfx.place();
+        if(mustRemove&&!prevMust)sfx.mill();
+        if(captured&&prevMust)sfx.capture();
+      }
+      if(winner&&winner!==prevWinner)playWinLose(winner);}
     if(m.joined)oppJoined=!!(m.joined[1]&&m.joined[2]);
     if(m.online&&myPlayer)oppOnline=!!m.online[3-myPlayer];
     if(m.names&&myPlayer){oppName=m.names[3-myPlayer]||oppName;if(m.names[myPlayer])myName=m.names[myPlayer];}
@@ -340,10 +406,13 @@ mode2P.onclick=()=>{leaveOnline();vsAI=false;history.replaceState(null,"",locati
 modeOnline.onclick=()=>askNameThen(null);
 resetBtn.onclick=()=>{if(online&&ws&&ws.readyState===1)ws.send(JSON.stringify({type:"reset"}));else reset();};
 langBtn.onclick=()=>{lang=lang==="fa"?"en":"fa";render();};
+renderSoundBtn();
+document.getElementById("soundBtn").onclick=()=>{soundOn=!soundOn;localStorage.setItem("morris-sound",soundOn?"on":"off");renderSoundBtn();if(soundOn)sfx.place();};
 reset();
 const startRoom=new URLSearchParams(location.search).get("room");
 if(startRoom)askNameThen(startRoom.toUpperCase());
 </script>
+<button class="soundBtn" id="soundBtn" aria-label="صدا"></button>
 <button class="helpBtn" id="helpBtn" aria-label="راهنما"><svg viewBox="5.5 4.5 13 16" width="34" height="42" fill="none" stroke="#1a1608" stroke-width="2.6" stroke-linecap="round"><path d="M9.2 9a2.8 2.8 0 1 1 4.1 2.5c-.9.4-1.3 1-1.3 2.2"/><circle cx="12" cy="17.6" r="1" fill="#1a1608" stroke="none"/></svg></button>
 <div id="helpModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:30;align-items:center;justify-content:center;padding:18px">
 <div style="background:var(--panel);border:1px solid var(--gold);border-radius:18px;max-width:440px;width:100%;padding:20px;line-height:1.9">
