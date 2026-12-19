@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>دوز نه‌تایی | Nine Men's Morris</title>
+<style>
+:root{--bg:#0b0b0d;--panel:#15151a;--gold:#d4af37;--gold2:#f3d97b;--text:#f5efe0;--muted:#aaa294}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(900px 500px at 50% -10%,#2a2410,var(--bg));color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:20px 14px 36px}
+h1{margin:6px 0 2px;font-size:clamp(26px,6vw,40px);color:var(--gold2);letter-spacing:.5px}
+.sub{color:var(--muted);margin-bottom:16px;text-align:center}
+.bar{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:14px}
+button{background:var(--panel);color:var(--text);border:1px solid #3a3524;border-radius:999px;padding:9px 16px;font:inherit;cursor:pointer}
+button:hover{border-color:var(--gold)}button.on{background:var(--gold);color:#171204;font-weight:700;border-color:var(--gold)}
+#status{background:var(--panel);border:1px solid #3a3524;border-radius:14px;padding:12px 18px;min-height:48px;display:flex;align-items:center;justify-content:center;text-align:center;max-width:560px;width:100%;margin-bottom:14px;font-size:17px}
+#board{width:min(92vw,560px);height:auto;touch-action:manipulation}
+.line{stroke:#8a7a45;stroke-width:2.2;fill:none}
+.spot{fill:#1d1d23;stroke:var(--gold);stroke-width:1.6;cursor:pointer}
+.spot.hint{fill:#4a3d12;stroke:var(--gold2);stroke-width:2.6}
+.piece{cursor:pointer;stroke-width:2}
+.p1{fill:var(--gold);stroke:#fff0b8}.p2{fill:#26262e;stroke:#cfc7ae}
+.sel{stroke:#fff;stroke-width:3.4}.removable{stroke:#ff6b5e;stroke-width:3.4}
+.score{display:flex;gap:22px;color:var(--muted);margin-top:12px;flex-wrap:wrap;justify-content:center}
+.score b{color:var(--text)} .dot{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;margin-inline-end:5px}
+footer{color:#6f6a5c;margin-top:22px;font-size:13px;text-align:center}
+</style>
+</head>
+<body>
+<h1 id="title">دوز نه‌تایی</h1>
+<div class="sub" id="subtitle">سه مهره در یک ردیف بچین و مهره‌ی حریف را حذف کن</div>
+<div class="bar">
+  <button id="modeAI" class="on"></button>
+  <button id="mode2P"></button>
+  <button id="langBtn">English</button>
+  <button id="resetBtn"></button>
+</div>
+<div id="status"></div>
+<svg id="board" viewBox="0 0 700 700" role="img" aria-label="Nine Men's Morris board"></svg>
+<div class="score">
+  <span><span class="dot" style="background:var(--gold)"></span><span id="name1"></span>: <b id="count1"></b></span>
+  <span><span class="dot" style="background:#26262e;border:1px solid #cfc7ae"></span><span id="name2"></span>: <b id="count2"></b></span>
+</div>
+<footer id="foot"></footer>
+<script>
+"use strict";
+const POS=[[0,0],[3,0],[6,0],[1,1],[3,1],[5,1],[2,2],[3,2],[4,2],[0,3],[1,3],[2,3],[4,3],[5,3],[6,3],[2,4],[3,4],[4,4],[1,5],[3,5],[5,5],[0,6],[3,6],[6,6]];
+const ADJ=[[1,9],[0,2,4],[1,14],[4,10],[1,3,5,7],[4,13],[7,11],[4,6,8],[7,12],[0,10,21],[3,9,11,18],[6,10,15],[8,13,17],[5,12,14,20],[2,13,23],[11,16],[15,17,19],[12,16],[10,19],[16,18,20,22],[13,19],[9,22],[19,21,23],[14,22]];
+const MILLS=[[0,1,2],[3,4,5],[6,7,8],[9,10,11],[12,13,14],[15,16,17],[18,19,20],[21,22,23],[0,9,21],[3,10,18],[6,11,15],[1,4,7],[16,19,22],[8,12,17],[5,13,20],[2,14,23]];
+const T={
+ fa:{dir:"rtl",title:"دوز نه‌تایی",sub:"سه مهره در یک ردیف بچین و مهره‌ی حریف را حذف کن",ai:"🤖 بازی با هوش مصنوعی",two:"👥 دونفره",reset:"شروع دوباره",p1:"طلایی",p2:"مشکی",you:"تو (طلایی)",cpu:"هوش مصنوعی (مشکی)",
+   place:p=>`${p}: یک مهره بگذار`,move:p=>`${p}: مهره‌ات را حرکت بده`,fly:p=>`${p}: فقط سه مهره داری؛ به هر خانه‌ی خالی بپر`,remove:p=>`${p}: دوز شد! یک مهره‌ی حریف را حذف کن`,win:p=>`🏆 ${p} برنده شد!`,draw:"🤝 مساوی شد؛ ۱۰۰ حرکت بدون حذف مهره",thinking:"هوش مصنوعی دارد فکر می‌کند…",
+   foot:"ساخته‌شده با وایب‌کدینگ ✨"},
+ en:{dir:"ltr",title:"Nine Men's Morris",sub:"Form a mill of three to remove an opponent's piece",ai:"🤖 Play vs AI",two:"👥 Two players",reset:"New game",p1:"Gold",p2:"Black",you:"You (Gold)",cpu:"AI (Black)",
+   place:p=>`${p}: place a piece`,move:p=>`${p}: move a piece`,fly:p=>`${p}: only three left — fly to any empty point`,remove:p=>`${p}: mill! Remove an opponent's piece`,win:p=>`🏆 ${p} wins!`,draw:"🤝 Draw — 100 moves without a capture",thinking:"AI is thinking…",
+   foot:"Built with vibe coding ✨"}
+};
+let lang="fa", vsAI=true;
+let board, toPlace, turn, selected, mustRemove, winner, aiBusy, quietMoves;
+function reset(){board=Array(24).fill(0);toPlace=[9,9];turn=1;selected=null;mustRemove=false;winner=0;aiBusy=false;quietMoves=0;render();}
+const count=p=>board.filter(v=>v===p).length;
+const inMill=(b,i,p)=>MILLS.some(m=>m.includes(i)&&m.every(j=>b[j]===p));
+function removable(b,p){const all=b.map((v,i)=>v===p?i:-1).filter(i=>i>=0);const free=all.filter(i=>!inMill(b,i,p));return free.length?free:all;}
+function destinations(b,p,from,placed){
+  if(!placed) return b.map((v,i)=>v===0?i:-1).filter(i=>i>=0);
+  if(b.filter(v=>v===p).length===3) return b.map((v,i)=>v===0?i:-1).filter(i=>i>=0);
+  return ADJ[from].filter(i=>b[i]===0);
+}
+function legalMoves(b,p,placeLeft){
+  const moves=[];
+  if(placeLeft>0){for(let i=0;i<24;i++)if(b[i]===0)moves.push({from:null,to:i});}
+  else for(let i=0;i<24;i++)if(b[i]===p)for(const to of destinations(b,p,i,true))moves.push({from:i,to});
+  // expand mills into removal choices
+  const out=[];
+  for(const m of moves){const nb=b.slice();if(m.from!==null)nb[m.from]=0;nb[m.to]=p;
+    if(inMill(nb,m.to,p)){for(const r of removable(nb,3-p))out.push({...m,remove:r});}
+    else out.push({...m,remove:null});}
+  return out;
+}
+function applyMove(state,p,m){const b=state.b.slice();if(m.from!==null)b[m.from]=0;b[m.to]=p;if(m.remove!==null)b[m.remove]=0;
+  return{b,place:state.place.map((v,i)=>i===p-1&&m.from===null?v-1:v)};}
+function evaluate(state){
+  const b=state.b,c1=b.filter(v=>v===1).length,c2=b.filter(v=>v===2).length;
+  if(state.place[0]===0&&c1<3)return -10000; if(state.place[1]===0&&c2<3)return 10000;
+  let s=(c2-c1)*160+(state.place[1]-state.place[0])*0;
+  for(const m of MILLS){const v=m.map(i=>b[i]);const n2=v.filter(x=>x===2).length,n1=v.filter(x=>x===1).length;
+    if(n2===3)s+=130;else if(n2===2&&n1===0)s+=65; if(n1===3)s-=130;else if(n1===2&&n2===0)s-=75;}
+  s+=(legalMovesCount(b,2,state.place[1])-legalMovesCount(b,1,state.place[0]))*3;
+  return s;
+}
+function legalMovesCount(b,p,placeLeft){
+  if(placeLeft>0)return b.filter(v=>v===0).length;
+  let n=0;for(let i=0;i<24;i++)if(b[i]===p)n+=destinations(b,p,i,true).length;return n;
+}
+function search(state,p,depth,alpha=-Infinity,beta=Infinity){
+  const moves=legalMoves(state.b,p,state.place[p-1]);
+  const c=state.b.filter(v=>v===p).length;
+  if(depth===0||(state.place[p-1]===0&&(c<3||moves.length===0)))return evaluate(state);
+  moves.sort((a,b)=>(b.remove!==null)-(a.remove!==null));
+  if(p===2){let best=-Infinity;for(const m of moves){best=Math.max(best,search(applyMove(state,p,m),1,depth-1,alpha,beta));alpha=Math.max(alpha,best);if(beta<=alpha)break;}return best;}
+  let best=Infinity;for(const m of moves){best=Math.min(best,search(applyMove(state,p,m),2,depth-1,alpha,beta));beta=Math.min(beta,best);if(beta<=alpha)break;}return best;
+}
+function aiMove(){
+  const state={b:board.slice(),place:toPlace.slice()};
+  const moves=legalMoves(board,2,toPlace[1]); if(!moves.length){winner=1;render();return;}
+  const depth=3;
+  let best=-Infinity,cands=[];
+  for(const m of moves){const s=search(applyMove(state,2,m),1,depth-1)+Math.random()*4;
+    if(s>best+0.001){best=s;cands=[m];}else if(Math.abs(s-best)<=0.001)cands.push(m);}
+  const m=cands[Math.floor(Math.random()*cands.length)];
+  const next=applyMove(state,2,m);board=next.b;toPlace=next.place;selected=null;mustRemove=false;
+  finishTurn(m.remove!==null);
+}
+function finishTurn(captured){
+  if(toPlace[0]===0&&toPlace[1]===0)quietMoves=captured?0:quietMoves+1;
+  if(quietMoves>=100){winner=-1;render();return;}
+  const other=3-turn;
+  if(toPlace[other-1]===0&&(count(other)<3||legalMoves(board,other,0).length===0)){winner=turn;render();return;}
+  turn=other;render();
+  if(vsAI&&turn===2&&!winner){aiBusy=true;render();setTimeout(()=>{aiBusy=false;aiMove();},450);}
+}
+function afterAction(i){
+  if(inMill(board,i,turn)&&count(3-turn)>0){mustRemove=true;selected=null;render();}
+  else{selected=null;finishTurn(false);}
+}
+function click(i){
+  if(winner||aiBusy||(vsAI&&turn===2))return;
+  if(mustRemove){if(board[i]===3-turn&&removable(board,3-turn).includes(i)){board[i]=0;mustRemove=false;finishTurn(true);}return;}
+  if(toPlace[turn-1]>0){if(board[i]===0){board[i]=turn;toPlace[turn-1]--;afterAction(i);}return;}
+  if(board[i]===turn){selected=i;render();return;}
+  if(selected!==null&&board[i]===0&&destinations(board,turn,selected,true).includes(i)){
+    board[selected]=0;board[i]=turn;afterAction(i);}
+}
+function pname(p){const t=T[lang];return vsAI?(p===1?t.you:t.cpu):(p===1?t.p1:t.p2);}
+function render(){
+  const t=T[lang];document.documentElement.lang=lang;document.documentElement.dir=t.dir;
+  document.getElementById("title").textContent=t.title;document.getElementById("subtitle").textContent=t.sub;modeAI.textContent=t.ai;mode2P.textContent=t.two;
+  resetBtn.textContent=t.reset;langBtn.textContent=lang==="fa"?"English":"فارسی";foot.textContent=t.foot;
+  modeAI.classList.toggle("on",vsAI);mode2P.classList.toggle("on",!vsAI);
+  name1.textContent=pname(1);name2.textContent=pname(2);
+  count1.textContent=`${count(1)}${toPlace[0]?" +"+toPlace[0]:""}`;
+  count2.textContent=`${count(2)}${toPlace[1]?" +"+toPlace[1]:""}`;
+  document.getElementById("status").textContent=winner===-1?t.draw:winner?t.win(pname(winner)):aiBusy?t.thinking:mustRemove?t.remove(pname(turn))
+    :toPlace[turn-1]>0?t.place(pname(turn)):count(turn)===3?t.fly(pname(turn)):t.move(pname(turn));
+  const xy=i=>[70+POS[i][0]*93.33,70+POS[i][1]*93.33];
+  let hints=[];
+  if(!winner&&!mustRemove&&!(vsAI&&turn===2)){
+    if(toPlace[turn-1]>0)hints=board.map((v,i)=>v===0?i:-1).filter(i=>i>=0);
+    else if(selected!==null)hints=destinations(board,turn,selected,true);
+  }
+  const rem=mustRemove?removable(board,3-turn):[];
+  let s="";
+  for(const r of[0,1,2]){const a=70+r*93.33,b=630-r*93.33;s+=`<rect class="line" x="${a}" y="${a}" width="${b-a}" height="${b-a}"/>`;}
+  s+=`<path class="line" d="M350 70 V256 M350 444 V630 M70 350 H256 M444 350 H630"/>`;
+  for(let i=0;i<24;i++){const[x,y]=xy(i);
+    s+=`<circle class="spot${hints.includes(i)?" hint":""}" cx="${x}" cy="${y}" r="17" data-i="${i}"/>`;
+    if(board[i])s+=`<circle class="piece p${board[i]}${selected===i?" sel":""}${rem.includes(i)?" removable":""}" cx="${x}" cy="${y}" r="27" data-i="${i}"/>`;}
+  boardEl.innerHTML=s;
+  boardEl.querySelectorAll("[data-i]").forEach(el=>el.addEventListener("click",()=>click(+el.dataset.i)));
+}
+const boardEl=document.getElementById("board");
+modeAI.onclick=()=>{vsAI=true;reset();};mode2P.onclick=()=>{vsAI=false;reset();};
+resetBtn.onclick=reset;langBtn.onclick=()=>{lang=lang==="fa"?"en":"fa";render();};
+reset();
+</script>
+</body>
+</html>
