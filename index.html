@@ -37,11 +37,22 @@ footer{color:#6f6a5c;margin-top:22px;font-size:13px;text-align:center}
 body.onlineStarted h1,body.onlineStarted .sub,body.onlineStarted .bar,body.onlineStarted footer,body.onlineStarted #invite{display:none!important}
 body.onlineStarted{padding-top:8px}
 body.onlineStarted #board{width:min(92vw,480px)}
-#leaveBtn{display:none;position:fixed;bottom:18px;inset-inline-end:18px;z-index:20;background:#26262e;color:var(--text);border:1px solid var(--gold);border-radius:999px;padding:14px 20px;font-weight:800;cursor:pointer}
+#leaveBtn{display:none;position:fixed;top:14px;inset-inline-start:14px;z-index:20;background:#26262e;color:var(--text);border:1px solid var(--gold);border-radius:999px;padding:14px 20px;font-weight:800;cursor:pointer}
 body.onlineStarted #leaveBtn{display:block}
 body.onlineStarted #chatBox{display:block}
 .turnName{color:var(--gold2)!important;font-weight:800}
 #nameModal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:40;align-items:center;justify-content:center;padding:18px}
+
+body.onlineStarted{padding-bottom:96px}
+body.onlineStarted #chatRow{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);width:min(94vw,560px);z-index:22;background:rgba(21,21,26,.92);backdrop-filter:blur(10px);border:1px solid #3a3524;border-radius:999px;padding:6px;margin:0;box-shadow:0 8px 28px rgba(0,0,0,.55)}
+body.onlineStarted #resetBtn{bottom:86px}
+#danmakuLayer{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:24}
+.danmaku{position:absolute;top:18%;left:100%;white-space:nowrap;max-width:86vw;overflow:hidden;text-overflow:ellipsis;padding:9px 16px;border-radius:999px;font-weight:800;box-shadow:0 6px 22px rgba(0,0,0,.5);animation:danmakuFly 6.5s linear forwards}
+.danmaku.me{background:var(--gold);color:#171204}
+.danmaku.them{background:rgba(38,38,46,.94);color:var(--text);border:1px solid var(--gold)}
+.danmaku b{opacity:.75;font-size:12px;margin-inline-end:6px}
+@keyframes danmakuFly{0%{transform:translateX(0);opacity:0}6%{opacity:1}88%{opacity:1}100%{transform:translateX(calc(-100vw - 100%));opacity:0}}
+@media (prefers-reduced-motion:reduce){.danmaku{animation-duration:0.01s}}
 </style>
 </head>
 <body>
@@ -68,6 +79,7 @@ body.onlineStarted #chatBox{display:block}
   <div id="chatRow"><input id="chatInput" maxlength="300" placeholder="پیام بنویس…"><button id="chatSend">ارسال</button></div>
 </div>
 <button id="leaveBtn">خروج</button>
+<div id="danmakuLayer" aria-hidden="true"></div>
 <div id="nameModal"><div style="background:var(--panel);border:1px solid var(--gold);border-radius:18px;max-width:380px;width:100%;padding:22px;text-align:center">
 <h2 style="color:var(--gold);margin-top:0">اسمت چیه؟</h2>
 <input id="nameInput" maxlength="24" placeholder="نام تو" style="width:100%;padding:13px;border-radius:12px;border:1px solid #3a3524;background:#0f0f12;color:var(--text);font:inherit;text-align:center">
@@ -224,7 +236,7 @@ function connectOnline(){
     if(m.online&&myPlayer)oppOnline=!!m.online[3-myPlayer];
     if(m.names&&myPlayer){oppName=m.names[3-myPlayer]||oppName;if(m.names[myPlayer])myName=m.names[myPlayer];}
     if(m.chat){chatMsgs=m.chat;renderChat(true);}
-    if(m.type==="chat"&&m.entry){chatMsgs.push(m.entry);renderChat(m.entry.from===myPlayer);}
+    if(m.type==="chat"&&m.entry){chatMsgs.push(m.entry);renderChat(m.entry.from===myPlayer);spawnDanmaku(m.entry);}
     if(m.type==="typing"){typingUntil=Date.now()+2500;renderTyping();}
     render();
   };
@@ -256,6 +268,21 @@ function startOnline(room){
   onlineRoom=room;onlineToken=token;reconnecting=false;reconnectDelay=1000;
   connectOnline();
   render();
+}
+
+let danmakuLane=0;
+function spawnDanmaku(entry){
+  const layer=document.getElementById("danmakuLayer");
+  if(!layer||!entry||!entry.text)return;
+  const d=document.createElement("div");
+  d.className="danmaku "+(entry.from===myPlayer?"me":"them");
+  d.style.top=(12+(danmakuLane++%4)*9)+"%";
+  const b=document.createElement("b");
+  b.textContent=entry.name||(entry.from===myPlayer?myName:oppName)||"";
+  d.appendChild(b);d.appendChild(document.createTextNode(entry.text));
+  layer.appendChild(d);
+  setTimeout(()=>d.remove(),6800);
+  while(layer.children.length>8)layer.firstChild.remove();
 }
 function renderTyping(){
   const el=document.getElementById("typingLine");
