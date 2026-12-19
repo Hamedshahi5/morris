@@ -144,10 +144,13 @@ const sfx={
   capture(){thock(90,0.5,1.2);tone(70,0.4,0.02,0.8,"sine");},
   mill(){tone(660,0.16,0,0.55);tone(880,0.28,0.13,0.6);},
   win(){[523,659,784,1047].forEach((f,i)=>tone(f,0.32,i*0.15,0.6));},
-  lose(){[392,330,262,196].forEach((f,i)=>tone(f,0.36,i*0.17,0.55));}
+  lose(){[392,330,262,196].forEach((f,i)=>tone(f,0.36,i*0.17,0.55));},
+  chat(){tone(880,0.12,0,0.35);tone(1175,0.18,0.09,0.35);}
 };
+function buzz(pattern){if(soundOn&&navigator.vibrate)try{navigator.vibrate(pattern);}catch(e){}}
 function playWinLose(w){
   if(!w||w===-1)return;
+  buzz((online?w===myPlayer:vsAI?w===1:true)?[60,40,60,40,140]:90);
   if(online)sfx[w===myPlayer?"win":"lose"]();
   else if(vsAI)sfx[w===1?"win":"lose"]();
   else sfx.win();
@@ -209,7 +212,7 @@ function aiMove(){
     if(s>best+0.001){best=s;cands=[m];}else if(Math.abs(s-best)<=0.001)cands.push(m);}
   const m=cands[Math.floor(Math.random()*cands.length)];
   const next=applyMove(state,2,m);board=next.b;toPlace=next.place;selected=null;mustRemove=false;
-  sfx.place();if(m.remove!==null){sfx.mill();setTimeout(()=>sfx.capture(),180);}
+  sfx.place();if(m.remove!==null){sfx.mill();buzz([25,40,25]);setTimeout(()=>{sfx.capture();buzz(45);},180);}
   finishTurn(m.remove!==null);
 }
 function finishTurn(captured){
@@ -221,7 +224,7 @@ function finishTurn(captured){
   if(vsAI&&turn===2&&!winner){aiBusy=true;render();setTimeout(()=>{aiBusy=false;aiMove();},450);}
 }
 function afterAction(i){
-  if(inMill(board,i,turn)&&count(3-turn)>0){sfx.mill();mustRemove=true;selected=null;render();}
+  if(inMill(board,i,turn)&&count(3-turn)>0){sfx.mill();buzz([25,40,25]);mustRemove=true;selected=null;render();}
   else{selected=null;finishTurn(false);}
 }
 function click(i){
@@ -230,7 +233,7 @@ function click(i){
     ws.send(JSON.stringify({type:"click",i}));return;
   }
   if(winner||aiBusy||(vsAI&&turn===2))return;
-  if(mustRemove){if(board[i]===3-turn&&removable(board,3-turn).includes(i)){board[i]=0;mustRemove=false;sfx.capture();finishTurn(true);}return;}
+  if(mustRemove){if(board[i]===3-turn&&removable(board,3-turn).includes(i)){board[i]=0;mustRemove=false;sfx.capture();buzz(45);finishTurn(true);}return;}
   if(toPlace[turn-1]>0){if(board[i]===0){board[i]=turn;toPlace[turn-1]--;sfx.place();afterAction(i);}return;}
   if(board[i]===turn){selected=i;render();return;}
   if(selected!==null&&board[i]===0&&destinations(board,turn,selected,true).includes(i)){
@@ -293,16 +296,19 @@ function connectOnline(){
         const captured=after[1]<before[1]||after[2]<before[2];
         const placed=after[1]>before[1]||after[2]>before[2];
         const moved=!placed&&!captured;
-        if(placed||moved)sfx.place();
-        if(mustRemove&&!prevMust)sfx.mill();
-        if(captured&&prevMust)sfx.capture();
+        const boardEmptied=after[1]===0&&after[2]===0;
+        if(!boardEmptied){
+          if(placed||moved)sfx.place();
+          if(mustRemove&&!prevMust){sfx.mill();buzz([25,40,25]);}
+          if(captured&&prevMust){sfx.capture();buzz(45);}
+        }
       }
       if(winner&&winner!==prevWinner)playWinLose(winner);}
     if(m.joined)oppJoined=!!(m.joined[1]&&m.joined[2]);
     if(m.online&&myPlayer)oppOnline=!!m.online[3-myPlayer];
     if(m.names&&myPlayer){oppName=m.names[3-myPlayer]||oppName;if(m.names[myPlayer])myName=m.names[myPlayer];}
     if(m.chat){chatMsgs=m.chat;renderChat(true);}
-    if(m.type==="chat"&&m.entry){chatMsgs.push(m.entry);renderChat(m.entry.from===myPlayer);spawnDanmaku(m.entry);}
+    if(m.type==="chat"&&m.entry){chatMsgs.push(m.entry);renderChat(m.entry.from===myPlayer);spawnDanmaku(m.entry);if(m.entry.from!==myPlayer){sfx.chat();buzz(15);}}
     if(m.type==="typing"){typingUntil=Date.now()+2500;renderTyping();}
     render();
   };
