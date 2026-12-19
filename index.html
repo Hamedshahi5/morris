@@ -18,7 +18,7 @@ button:hover{border-color:var(--gold)}button.on{background:var(--gold);color:#17
 .spot{fill:#1d1d23;stroke:var(--gold);stroke-width:1.6;cursor:pointer}
 .spot.hint{fill:#4a3d12;stroke:var(--gold2);stroke-width:2.6}
 .piece{cursor:pointer;stroke-width:2}
-.p1{fill:var(--gold);stroke:#fff0b8}.p2{fill:#26262e;stroke:#cfc7ae}
+.p1{fill:var(--gold);stroke:#fff0b8}.p2{fill:#26262e;stroke:var(--gold)}.coinCore{pointer-events:none}.coinCore1{fill:#111}.coinCore2{fill:var(--gold)}
 .sel{stroke:#fff;stroke-width:3.4}.removable{stroke:#ff6b5e;stroke-width:3.4}
 .score{display:flex;gap:22px;color:var(--muted);margin-top:12px;flex-wrap:wrap;justify-content:center}
 .score b{color:var(--text)} .dot{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;margin-inline-end:5px}
@@ -161,7 +161,7 @@ function render(){
   s+=`<path class="line" d="M350 70 V256 M350 444 V630 M70 350 H256 M444 350 H630"/>`;
   for(let i=0;i<24;i++){const[x,y]=xy(i);
     s+=`<circle class="spot${hints.includes(i)?" hint":""}" cx="${x}" cy="${y}" r="17" data-i="${i}"/>`;
-    if(board[i])s+=`<circle class="piece p${board[i]}${selected===i?" sel":""}${rem.includes(i)?" removable":""}" cx="${x}" cy="${y}" r="27" data-i="${i}"/>`;}
+    if(board[i])s+=`<circle class="piece p${board[i]}${selected===i?" sel":""}${rem.includes(i)?" removable":""}" cx="${x}" cy="${y}" r="27" data-i="${i}"/><circle class="coinCore coinCore${board[i]}" cx="${x}" cy="${y}" r="12"/>`;}
   boardEl.innerHTML=s;
   boardEl.querySelectorAll("[data-i]").forEach(el=>el.addEventListener("click",()=>click(+el.dataset.i)));
 }
