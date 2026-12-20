@@ -89,16 +89,17 @@ function normalizeChannelInput(raw){
 }
 const MEMBER_OK=new Set(["creator","administrator","member"]);
 async function checkMembership(cfg,uid){
-  const missing=[];
-  for(const ch of cfg.channels){
+  // All configured channels are required at the same time: the player
+  // must be a member of every one of them.
+  const results=await Promise.all((cfg.channels||[]).map(async ch=>{
     const r=await tgApi(cfg.botToken,"getChatMember",{chat_id:ch.chatId,user_id:uid});
     const st=r&&r.ok&&r.result?r.result.status:null;
     const ok=MEMBER_OK.has(st)||(st==="restricted"&&r.result.is_member);
-    if(!ok)missing.push({chatId:ch.chatId,title:ch.title,username:ch.username||null,
+    return ok?null:{chatId:ch.chatId,title:ch.title,username:ch.username||null,
       link:ch.link||(ch.username?("https://t.me/"+ch.username):null),
-      error:r&&!r.ok?(r.description||"check failed"):null});
-  }
-  return missing;
+      error:r&&!r.ok?(r.description||"check failed"):null};
+  }));
+  return results.filter(Boolean);
 }
 const ADMIN_ID=8001036981;
 function gateEnabled(cfg){return !!(cfg&&cfg.botToken&&cfg.channels&&cfg.channels.length&&cfg.gateOn!==false);}
@@ -113,14 +114,15 @@ function panelText(cfg){
     "عضویت اجباری: "+(on?"فعال ✅":(cfg.gateOn===false?"خاموش ⛔":"غیرفعال (کانالی ثبت نشده)"))+"\n"+
     "کانال‌ها: "+(cfg.channels||[]).length+"\n"+
     "ربات: @"+(cfg.botUsername||"—")+"\n\n"+
-    "از دکمه‌های زیر کانال‌ها و تنظیمات عضویت را مدیریت کن.";
+    "می‌توانی چند کانال همزمان اضافه کنی؛ بازیکن باید عضو همه‌ی آن‌ها باشد.\nاز دکمه‌های زیر کانال‌ها و تنظیمات عضویت را مدیریت کن.";
 }
 function mainKeyboard(){
   return {inline_keyboard:[
     [{text:"📋 فهرست کانال‌ها",callback_data:"adm:list"},
      {text:"➕ افزودن کانال",callback_data:"adm:add"}],
     [{text:"⚙️ تنظیمات عضویت",callback_data:"adm:settings"},
-     {text:"🔄 تازه‌سازی",callback_data:"adm:home"}]]};
+     {text:"🔄 تازه‌سازی",callback_data:"adm:home"}],
+    [{text:"🎲 منوی اصلی بازی",callback_data:"menu:home"}]]};
 }
 function listText(cfg){
   if(!(cfg.channels||[]).length)return "📋 هنوز کانالی ثبت نشده.\nبا دکمه‌ی «افزودن کانال» اولین کانال را اضافه کن.";
@@ -153,14 +155,31 @@ function settingsKeyboard(cfg){
      {text:"⬅️ بازگشت",callback_data:"adm:home"}]]};
 }
 
+// ---- Bot main menu: every game mode starts from inside the bot ----
+// The web page is only opened for the game itself, with the chosen mode.
+const GAME_URL="https://hamedshahi5.github.io/morris/";
+function menuText(){
+  return "🎲 دوز نه‌تایی (آسیاب)\n\n"+
+    "حالت بازی را انتخاب کن:\n"+
+    "🌐 آنلاین دونفره: با لینک دعوت با دوستت بازی کن.\n"+
+    "👥 دونفره: دو نفر روی یک گوشی.\n"+
+    "🤖 بازی با هوش مصنوعی: تمرین با کامپیوتر.";
+}
+function menuKeyboard(isAdmin){
+  const rows=[
+    [{text:"🌐 بازی آنلاین دونفره",url:GAME_URL+"?mode=online"}],
+    [{text:"👥 بازی دونفره",url:GAME_URL+"?mode=2p"},
+     {text:"🤖 بازی با هوش مصنوعی",url:GAME_URL+"?mode=ai"}]];
+  if(isAdmin)rows.push([{text:"⚙️ پنل مدیریت",callback_data:"adm:home"}]);
+  return {inline_keyboard:rows};
+}
+
 // ---- Membership gate message (join buttons + check button) ----
 function channelLink(ch){return ch.link||(ch.username?("https://t.me/"+ch.username):null);}
 function memberKeyboard(cfg,code,isAdmin,onlyMissing){
   // Already a member of every channel: go straight to the game.
   if(Array.isArray(onlyMissing)&&!onlyMissing.length){
-    const rows=[[{text:"🎲 ورود به بازی",url:"https://hamedshahi5.github.io/morris/"}]];
-    if(isAdmin)rows.push([{text:"⚙️ پنل مدیریت",callback_data:"adm:home"}]);
-    return {inline_keyboard:rows};
+    return menuKeyboard(isAdmin);
   }
   const rows=[];
   const list=onlyMissing&&onlyMissing.length
@@ -182,7 +201,7 @@ function memberText(cfg,missing){
   if(missing.length)return "❌ هنوز عضو این کانال‌ها نیستی:\n\n"+
     missing.map((c,i)=>(i+1)+". "+c.title).join("\n")+
     "\n\nبا دکمه‌های زیر عضو شو و دوباره «✅ بررسی عضویت» را بزن.";
-  return "✅ عضویتت تأیید شد! برگرد به صفحه‌ی بازی و شروع کن 🎲";
+  return "✅ عضویتت تأیید شد!\n\n"+menuText();
 }
 async function addChannel(cfg,input){
   const target=normalizeChannelInput(input);
@@ -197,6 +216,9 @@ async function addChannel(cfg,input){
   const botIsAdmin=botStatus==="administrator"||botStatus==="creator";
   const entry={chatId:c.id,title:c.title||String(c.id),username:c.username||null,botIsAdmin,
     link:c.invite_link||(c.username?("https://t.me/"+c.username):null)};
+  const isNew=!(cfg.channels||[]).some(x=>x.chatId===c.id);
+  if(isNew&&(cfg.channels||[]).length>=10)
+    return {ok:false,text:"حداکثر ۱۰ کانال همزمان می‌توانی تنظیم کنی. اول یکی را حذف کن."};
   cfg.channels=(cfg.channels||[]).filter(x=>x.chatId!==c.id);
   cfg.channels.push(entry);
   return {ok:true,channel:entry,
@@ -385,6 +407,19 @@ export class GameRoom {
             memberKeyboard(cfg,code,cb.from.id===ADMIN_ID,missing));
           return jsonResp({ok:true});
         }
+        if(cbData==="menu:home"){
+          await tgApi(cfg.botToken,"answerCallbackQuery",{callback_query_id:cb.id});
+          if(gateEnabled(cfg)){
+            const missing=await checkMembership(cfg,cb.from.id);
+            await showPanel(chatId,messageId,
+              missing.length?memberText(cfg,missing):menuText(),
+              memberKeyboard(cfg,"",cb.from.id===ADMIN_ID,missing));
+          }else{
+            await showPanel(chatId,messageId,menuText(),
+              menuKeyboard(cb.from.id===ADMIN_ID));
+          }
+          return jsonResp({ok:true});
+        }
         if(cb.from.id!==ADMIN_ID){
           await tgApi(cfg.botToken,"answerCallbackQuery",
             {callback_query_id:cb.id,text:"این پنل فقط برای ادمین است.",show_alert:true});
@@ -443,7 +478,7 @@ export class GameRoom {
           await send(msg.chat.id,"این پنل فقط برای ادمین است.");
           return jsonResp({ok:true});
         }
-        const m=textIn.match(/^\/start(?:\s+([A-Za-z0-9]{4,16}))?/);
+        const m=textIn.match(/^\/(?:start|menu)(?:\s+([A-Za-z0-9]{4,16}))?/);
         if(m){
           const code=(m[1]||"").toUpperCase();
           const rec=code?cfg.nonces[code]:null;
@@ -461,12 +496,9 @@ export class GameRoom {
               await send(msg.chat.id,memberText(cfg,missing),
                 memberKeyboard(cfg,"",isAdmin,missing));
             }
-          }else if(isAdmin){
-            await this.ensureWebhook(cfg,new URL(request.url).origin,true);
-            await send(msg.chat.id,panelText(cfg),mainKeyboard());
           }else{
-            await send(msg.chat.id,
-              "سلام! برای بازی آنلاین از صفحه‌ی بازی روی دکمه‌ی بررسی عضویت بزن.");
+            await this.ensureWebhook(cfg,new URL(request.url).origin,true);
+            await send(msg.chat.id,menuText(),menuKeyboard(isAdmin));
           }
         }
       }
@@ -635,4 +667,4 @@ export default {
 
 export { applyClick, freshGame, normalizeChannelInput, gateEnabled,
   panelText, mainKeyboard, listKeyboard, settingsKeyboard, ADMIN_ID,
-  memberKeyboard, memberText, checkMembership };
+  memberKeyboard, memberText, checkMembership, menuText, menuKeyboard, GAME_URL };
