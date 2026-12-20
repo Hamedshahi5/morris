@@ -167,9 +167,9 @@ function menuText(){
 }
 function menuKeyboard(isAdmin){
   const rows=[
-    [{text:"🌐 بازی آنلاین دونفره",url:GAME_URL+"?mode=online"}],
-    [{text:"👥 بازی دونفره",url:GAME_URL+"?mode=2p"},
-     {text:"🤖 بازی با هوش مصنوعی",url:GAME_URL+"?mode=ai"}]];
+    [{text:"🌐 بازی آنلاین دونفره",url:GAME_URL+"?mode=online&v=20261221"}],
+    [{text:"👥 بازی دونفره",url:GAME_URL+"?mode=2p&v=20261221"},
+     {text:"🤖 بازی با هوش مصنوعی",url:GAME_URL+"?mode=ai&v=20261221"}]];
   if(isAdmin)rows.push([{text:"⚙️ پنل مدیریت",callback_data:"adm:home"}]);
   return {inline_keyboard:rows};
 }
