@@ -56,16 +56,17 @@ export class GameRoom {
     return this.data;
   }
   async save(){await this.state.storage.put("data",this.data);}
-  publicState(){
+  publicState(exclude){
     const online={1:false,2:false};
     for(const ws of this.state.getWebSockets()){
+      if(exclude&&ws===exclude)continue;
       const a=ws.deserializeAttachment();if(a&&a.player)online[a.player]=true;
     }
     return{game:this.data.game,online,joined:{1:!!this.data.tokens[1],2:!!this.data.tokens[2]},names:this.data.names,chat:this.data.chat};
   }
-  broadcast(){
-    const msg=JSON.stringify({type:"state",...this.publicState()});
-    for(const ws of this.state.getWebSockets()){try{ws.send(msg);}catch(e){}}
+  broadcast(exclude){
+    const msg=JSON.stringify({type:"state",...this.publicState(exclude)});
+    for(const ws of this.state.getWebSockets()){if(exclude&&ws===exclude)continue;try{ws.send(msg);}catch(e){}}
   }
   async fetch(request){
     const url=new URL(request.url);
@@ -135,8 +136,8 @@ export class GameRoom {
       this.data.game=freshGame();await this.save();this.broadcast();
     }
   }
-  async webSocketClose(){this.broadcast();}
-  async webSocketError(){this.broadcast();}
+  async webSocketClose(ws){await this.load();this.broadcast(ws);}
+  async webSocketError(ws){await this.load();this.broadcast(ws);}
 }
 
 export default {
