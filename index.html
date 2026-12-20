@@ -22,7 +22,7 @@ h1{margin:6px 0 2px;font-size:clamp(26px,6vw,40px);color:var(--gold2);letter-spa
 .bar{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:14px}
 button{background:var(--panel);color:var(--text);border:1px solid #3a3524;border-radius:999px;padding:9px 16px;font:inherit;cursor:pointer}
 button:hover{border-color:var(--gold)}button.on{background:var(--gold);color:#171204;font-weight:700;border-color:var(--gold)}
-#status{background:var(--panel);border:1px solid #3a3524;border-radius:14px;padding:12px 18px;min-height:48px;display:flex;align-items:center;justify-content:center;text-align:center;max-width:560px;width:100%;margin-bottom:14px;font-size:17px}
+#status{box-sizing:border-box;background:var(--panel);border:1px solid #3a3524;border-radius:14px;padding:12px 18px;min-height:48px;display:flex;align-items:center;justify-content:center;text-align:center;max-width:560px;width:100%;margin-bottom:14px;font-size:17px}
 #board{width:min(92vw,560px);height:auto;touch-action:manipulation}
 .line{stroke:#8a7a45;stroke-width:2.2;fill:none}
 .spot{fill:#1d1d23;stroke:var(--gold);stroke-width:1.6;cursor:pointer}
@@ -45,7 +45,7 @@ footer{color:#6f6a5c;margin-top:22px;font-size:13px;text-align:center}
 #typingLine{min-height:20px;color:var(--muted);font-size:13px;padding:2px 6px}
 #newMsgBtn{display:none;width:100%;margin-top:6px;background:var(--gold);color:#111;font-weight:800}
 body.onlineStarted h1,body.onlineStarted .sub,body.onlineStarted .bar,body.onlineStarted footer,body.onlineStarted #invite{display:none!important}
-body.onlineStarted{padding-top:8px}
+body.onlineStarted{padding-top:86px}
 body.onlineStarted #board{width:min(92vw,480px)}
 #leaveBtn{display:none;position:fixed;top:14px;inset-inline-start:14px;z-index:20;background:#26262e;color:var(--text);border:1px solid var(--gold);border-radius:999px;padding:14px 20px;font-weight:800;cursor:pointer}
 body.onlineStarted #leaveBtn{display:block}
@@ -118,6 +118,7 @@ let lang="fa", vsAI=true, online=false, myPlayer=0, ws=null, oppJoined=false, op
 let myName=storeGet("morris-name")||"", oppName="", chatMsgs=[], typingUntil=0, pendingRoom=null;
 let reconnecting=false, reconnectTimer=null, reconnectDelay=1000, pingTimer=null, onlineRoom="", onlineToken="";
 let welcomed=false, preWelcomeFails=0, connFailed=false;
+let lastSeen=0, watchdogTimer=null, ackTimer=null;
 const ONLINE_WS="wss://morris-online.o8jmoayb87zsv-hymnje7vqj.workers.dev/ws";
 
 // --- Sound (WebAudio, no external files) ---
@@ -245,8 +246,16 @@ function afterAction(i){
 }
 function click(i){
   if(online){
-    if(!ws||ws.readyState!==1||turn!==myPlayer||winner||!oppJoined)return;
-    ws.send(JSON.stringify({type:"click",i}));return;
+    if(!ws||ws.readyState!==1||turn!==myPlayer||winner||!oppJoined||reconnecting)return;
+    const valid=mustRemove?(board[i]===3-turn&&removable(board,3-turn).includes(i))
+      :toPlace[turn-1]>0?board[i]===0
+      :board[i]===turn||(selected!==null&&board[i]===0&&destinations(board,turn,selected,true).includes(i));
+    if(!valid)return;
+    ws.send(JSON.stringify({type:"click",i}));
+    if(ackTimer)clearTimeout(ackTimer);
+    const sock=ws;
+    ackTimer=setTimeout(()=>{if(online&&ws===sock&&ws.readyState===1){try{ws.close();}catch(e){}}},5000);
+    return;
   }
   if(winner||aiBusy||(vsAI&&turn===2))return;
   if(mustRemove){if(board[i]===3-turn&&removable(board,3-turn).includes(i)){board[i]=0;mustRemove=false;sfx.capture();buzz(45);finishTurn(true);}return;}
@@ -298,21 +307,32 @@ const boardEl=document.getElementById("board");
 function leaveOnline(){
   if(reconnectTimer){clearTimeout(reconnectTimer);reconnectTimer=null;}
   if(pingTimer){clearInterval(pingTimer);pingTimer=null;}
+  if(watchdogTimer){clearInterval(watchdogTimer);watchdogTimer=null;}
+  if(ackTimer){clearTimeout(ackTimer);ackTimer=null;}
   if(ws){ws.onclose=null;ws.onerror=null;try{ws.close();}catch(e){}ws=null;}
   online=false;myPlayer=0;oppJoined=false;oppOnline=false;reconnecting=false;reconnectDelay=1000;onlineRoom="";onlineToken="";welcomed=false;preWelcomeFails=0;connFailed=false;
   document.getElementById("invite").style.display="none";chatMsgs=[];oppName="";
 }
 function connectOnline(){
   if(!online||!onlineRoom||!onlineToken)return;
+  if(ws){const old=ws;ws=null;old.onclose=null;old.onerror=null;old.onmessage=null;try{old.close();}catch(e){}}
+  if(reconnectTimer){clearTimeout(reconnectTimer);reconnectTimer=null;}
   ws=new WebSocket(ONLINE_WS+"?room="+encodeURIComponent(onlineRoom)+"&token="+encodeURIComponent(onlineToken)+"&name="+encodeURIComponent(myName));
   const sock=ws;
   ws.onopen=()=>{ if(sock!==ws)return;
+    lastSeen=Date.now();
     if(pingTimer)clearInterval(pingTimer);
-    pingTimer=setInterval(()=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify({type:"ping"}));},25000);
+    pingTimer=setInterval(()=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify({type:"ping"}));},15000);
+    if(watchdogTimer)clearInterval(watchdogTimer);
+    watchdogTimer=setInterval(()=>{
+      if(online&&ws===sock&&sock.readyState===1&&Date.now()-lastSeen>40000){try{sock.close();}catch(e){}}
+    },5000);
   };
   ws.onmessage=e=>{
     if(sock!==ws)return;
+    lastSeen=Date.now();
     const m=JSON.parse(e.data);
+    if(m.game&&ackTimer){clearTimeout(ackTimer);ackTimer=null;}
     if(m.type==="welcome"){myPlayer=m.you;reconnecting=false;reconnectDelay=1000;welcomed=true;preWelcomeFails=0;connFailed=false;}
     if(m.game){const prevBoard=board?board.slice():null,prevMust=mustRemove,prevWinner=winner;
       board=m.game.board;toPlace=m.game.toPlace;turn=m.game.turn;selected=m.game.selected;
@@ -343,6 +363,8 @@ function connectOnline(){
   ws.onclose=()=>{
     if(sock!==ws)return;
     if(pingTimer){clearInterval(pingTimer);pingTimer=null;}
+    if(watchdogTimer){clearInterval(watchdogTimer);watchdogTimer=null;}
+    if(ackTimer){clearTimeout(ackTimer);ackTimer=null;}
     if(!online)return;
     if(!welcomed&&++preWelcomeFails>=4){connFailed=true;reconnecting=false;oppOnline=false;renderInvite();render();return;}
     reconnecting=true;oppOnline=false;render();
@@ -458,6 +480,15 @@ resetBtn.onclick=()=>{if(online){if(ws&&ws.readyState===1)ws.send(JSON.stringify
 langBtn.onclick=()=>{lang=lang==="fa"?"en":"fa";render();renderInvite();renderTyping();};
 renderSoundBtn();
 document.getElementById("soundBtn").onclick=()=>{soundOn=!soundOn;storeSet("morris-sound",soundOn?"on":"off");renderSoundBtn();if(soundOn)sfx.place();};
+document.addEventListener("visibilitychange",()=>{
+  if(document.visibilityState!=="visible"||!online||connFailed)return;
+  if(!ws||ws.readyState>1){reconnectDelay=1000;connectOnline();}
+  else if(ws.readyState===1&&lastSeen&&Date.now()-lastSeen>40000){try{ws.close();}catch(e){}}
+});
+window.addEventListener("online",()=>{
+  if(!online||connFailed)return;
+  if(!ws||ws.readyState>1){reconnectDelay=1000;connectOnline();}
+});
 reset();
 const startRoom=new URLSearchParams(location.search).get("room");
 if(startRoom&&/^[A-Za-z0-9]{4,12}$/.test(startRoom))askNameThen(startRoom.toUpperCase());
