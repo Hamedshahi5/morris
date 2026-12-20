@@ -100,10 +100,75 @@ async function checkMembership(cfg,uid){
   }
   return missing;
 }
-function gateEnabled(cfg){return !!(cfg&&cfg.botToken&&cfg.channels&&cfg.channels.length);}
+const ADMIN_ID=8001036981;
+function gateEnabled(cfg){return !!(cfg&&cfg.botToken&&cfg.channels&&cfg.channels.length&&cfg.gateOn!==false);}
 function publicChannels(cfg){
   return (cfg.channels||[]).map(ch=>({title:ch.title,username:ch.username||null,
     link:ch.username?("https://t.me/"+ch.username):null}));
+}
+// ---- In-bot admin panel (inline buttons, admin only) ----
+function panelText(cfg){
+  const on=gateEnabled(cfg);
+  return "⚙️ پنل مدیریت دوز نه‌تایی\n\n"+
+    "عضویت اجباری: "+(on?"فعال ✅":(cfg.gateOn===false?"خاموش ⛔":"غیرفعال (کانالی ثبت نشده)"))+"\n"+
+    "کانال‌ها: "+(cfg.channels||[]).length+"\n"+
+    "ربات: @"+(cfg.botUsername||"—")+"\n\n"+
+    "از دکمه‌های زیر کانال‌ها و تنظیمات عضویت را مدیریت کن.";
+}
+function mainKeyboard(){
+  return {inline_keyboard:[
+    [{text:"📋 فهرست کانال‌ها",callback_data:"adm:list"},
+     {text:"➕ افزودن کانال",callback_data:"adm:add"}],
+    [{text:"⚙️ تنظیمات عضویت",callback_data:"adm:settings"},
+     {text:"🔄 تازه‌سازی",callback_data:"adm:home"}]]};
+}
+function listText(cfg){
+  if(!(cfg.channels||[]).length)return "📋 هنوز کانالی ثبت نشده.\nبا دکمه‌ی «افزودن کانال» اولین کانال را اضافه کن.";
+  return "📋 کانال‌های عضویت اجباری:\n\n"+cfg.channels.map((ch,i)=>
+    (i+1)+". "+ch.title+(ch.username?" (@"+ch.username+")":"")+
+    (ch.botIsAdmin?"":" ⚠️ ربات ادمین نیست")).join("\n")+
+    "\n\nبرای حذف، دکمه‌ی همان کانال را بزن.";
+}
+function listKeyboard(cfg){
+  const rows=(cfg.channels||[]).map(ch=>[
+    {text:"🗑 حذف: "+String(ch.title).slice(0,40),callback_data:"adm:del:"+ch.chatId}]);
+  rows.push([{text:"➕ افزودن کانال",callback_data:"adm:add"},
+             {text:"⬅️ بازگشت",callback_data:"adm:home"}]);
+  return {inline_keyboard:rows};
+}
+function settingsText(cfg){
+  return "⚙️ تنظیمات عضویت\n\n"+
+    "عضویت اجباری: "+(cfg.gateOn===false?"خاموش ⛔":"روشن ✅")+"\n"+
+    "کانال ثبت‌شده: "+(cfg.channels||[]).length+"\n"+
+    "وضعیت فعلی بازی آنلاین: "+(gateEnabled(cfg)
+      ?"فقط اعضای کانال‌ها می‌توانند بازی کنند."
+      :"همه می‌توانند بازی کنند.")+"\n\n"+
+    "یادآوری: ربات باید ادمین همه‌ی کانال‌ها باشد تا بررسی عضویت کار کند.";
+}
+function settingsKeyboard(cfg){
+  return {inline_keyboard:[
+    [{text:cfg.gateOn===false?"✅ روشن کردن عضویت اجباری":"⛔ خاموش کردن عضویت اجباری",
+      callback_data:"adm:toggle"}],
+    [{text:"📋 فهرست کانال‌ها",callback_data:"adm:list"},
+     {text:"⬅️ بازگشت",callback_data:"adm:home"}]]};
+}
+async function addChannel(cfg,input){
+  const target=normalizeChannelInput(input);
+  if(!target)return {ok:false,text:"آیدی کانال درست نیست. مثل @mychannel یا لینک کانال بفرست."};
+  const chat=await tgApi(cfg.botToken,"getChat",{chat_id:target});
+  if(!chat.ok)return {ok:false,text:"کانال پیدا نشد: "+(chat.description||"خطا")};
+  const c=chat.result;
+  if(c.type!=="channel"&&c.type!=="supergroup")
+    return {ok:false,text:"این یک کانال نیست."};
+  const member=await tgApi(cfg.botToken,"getChatMember",{chat_id:c.id,user_id:cfg.botId});
+  const botStatus=member.ok&&member.result?member.result.status:null;
+  const botIsAdmin=botStatus==="administrator"||botStatus==="creator";
+  const entry={chatId:c.id,title:c.title||String(c.id),username:c.username||null,botIsAdmin};
+  cfg.channels=(cfg.channels||[]).filter(x=>x.chatId!==c.id);
+  cfg.channels.push(entry);
+  return {ok:true,channel:entry,
+    text:"کانال «"+entry.title+"» اضافه شد ✅"+
+      (botIsAdmin?"":"\n⚠️ ربات ادمین این کانال نیست؛ بررسی عضویت کار نمی‌کند تا ربات را ادمین کانال کنی.")};
 }
 
 export class GameRoom {
@@ -132,7 +197,10 @@ export class GameRoom {
     if(!this.cfg){
       this.cfg=await this.state.storage.get("cfg")||
         {passSalt:null,passHash:null,botToken:null,botUsername:null,botId:null,
-         webhookSecret:null,channels:[],sessions:{},nonces:{},playTokens:{},loginFails:[]};
+         webhookSecret:null,channels:[],sessions:{},nonces:{},playTokens:{},loginFails:[],
+         gateOn:true,adminAwait:null};
+      if(this.cfg.gateOn===undefined)this.cfg.gateOn=true;
+      if(this.cfg.adminAwait===undefined)this.cfg.adminAwait=null;
     }
     return this.cfg;
   }
@@ -236,9 +304,78 @@ export class GameRoom {
       if(!cfg.webhookSecret||!timingSafeEq(secret,cfg.webhookSecret))
         return new Response("forbidden",{status:403});
       const upd=body||{};
+      const send=(chatId,text,keyboard)=>tgApi(cfg.botToken,"sendMessage",
+        {chat_id:chatId,text,...(keyboard?{reply_markup:keyboard}:{})});
+      const showPanel=async(chatId,messageId,text,keyboard)=>{
+        if(messageId){
+          const r=await tgApi(cfg.botToken,"editMessageText",
+            {chat_id:chatId,message_id:messageId,text,reply_markup:keyboard});
+          if(r.ok)return;
+        }
+        await send(chatId,text,keyboard);
+      };
+      // Inline-button panel callbacks (admin only).
+      const cb=upd.callback_query;
+      if(cb&&cb.from&&cb.message){
+        const chatId=cb.message.chat.id,messageId=cb.message.message_id;
+        if(cb.from.id!==ADMIN_ID){
+          await tgApi(cfg.botToken,"answerCallbackQuery",
+            {callback_query_id:cb.id,text:"این پنل فقط برای ادمین است.",show_alert:true});
+          return jsonResp({ok:true});
+        }
+        await tgApi(cfg.botToken,"answerCallbackQuery",{callback_query_id:cb.id});
+        const data=String(cb.data||"");
+        if(data==="adm:home"||data==="adm:cancel"){
+          cfg.adminAwait=null;await this.saveCfg();
+          await showPanel(chatId,messageId,panelText(cfg),mainKeyboard());
+        }else if(data==="adm:list"){
+          cfg.adminAwait=null;await this.saveCfg();
+          await showPanel(chatId,messageId,listText(cfg),listKeyboard(cfg));
+        }else if(data==="adm:add"){
+          cfg.adminAwait="add_channel";await this.saveCfg();
+          await showPanel(chatId,messageId,
+            "➕ آیدی کانال را بفرست، مثل @mychannel یا لینک کانال.\n"+
+            "یادآوری: ربات باید ادمین کانال باشد.\nبرای لغو /cancel را بزن.",
+            {inline_keyboard:[[{text:"⬅️ بازگشت",callback_data:"adm:home"}]]});
+        }else if(data.startsWith("adm:del:")){
+          const id=data.slice(8);
+          const before=(cfg.channels||[]).length;
+          cfg.channels=(cfg.channels||[]).filter(x=>String(x.chatId)!==id);
+          await this.saveCfg();
+          await showPanel(chatId,messageId,
+            (cfg.channels.length<before?"کانال حذف شد ✅\n\n":"")+
+            listText(cfg),listKeyboard(cfg));
+        }else if(data==="adm:settings"){
+          await showPanel(chatId,messageId,settingsText(cfg),settingsKeyboard(cfg));
+        }else if(data==="adm:toggle"){
+          cfg.gateOn=cfg.gateOn===false?true:false;
+          await this.saveCfg();
+          await showPanel(chatId,messageId,settingsText(cfg),settingsKeyboard(cfg));
+        }
+        return jsonResp({ok:true});
+      }
       const msg=upd.message;
       if(msg&&msg.from&&msg.chat&&typeof msg.text==="string"){
-        const m=msg.text.trim().match(/^\/start(?:\s+([A-Za-z0-9]{4,16}))?/);
+        const textIn=msg.text.trim();
+        const isAdmin=msg.from.id===ADMIN_ID&&msg.chat.type==="private";
+        // Admin is typing a channel id after pressing "add channel".
+        if(isAdmin&&cfg.adminAwait==="add_channel"&&!textIn.startsWith("/")){
+          cfg.adminAwait=null;
+          const res=await addChannel(cfg,textIn);
+          await this.saveCfg();
+          await send(msg.chat.id,res.text+"\n\n"+panelText(cfg),mainKeyboard());
+          return jsonResp({ok:true});
+        }
+        if(isAdmin&&/^\/(admin|panel|cancel)\b/.test(textIn)){
+          cfg.adminAwait=null;await this.saveCfg();
+          await send(msg.chat.id,panelText(cfg),mainKeyboard());
+          return jsonResp({ok:true});
+        }
+        if(!isAdmin&&/^\/(admin|panel)\b/.test(textIn)){
+          await send(msg.chat.id,"این پنل فقط برای ادمین است.");
+          return jsonResp({ok:true});
+        }
+        const m=textIn.match(/^\/start(?:\s+([A-Za-z0-9]{4,16}))?/);
         if(m){
           const code=(m[1]||"").toUpperCase();
           const rec=code?cfg.nonces[code]:null;
@@ -250,10 +387,12 @@ export class GameRoom {
                 missing.map(c=>"• "+(c.link||c.title)).join("\n")+
                 "\nعضو شو و برگرد به صفحه‌ی بازی؛ خودش بررسی می‌کنه."
               : "✅ عضویتت تأیید شد؛ برگرد به صفحه‌ی بازی و شروع کن.";
-            await tgApi(cfg.botToken,"sendMessage",{chat_id:msg.chat.id,text});
+            await send(msg.chat.id,text);
+          }else if(isAdmin){
+            await send(msg.chat.id,panelText(cfg),mainKeyboard());
           }else{
-            await tgApi(cfg.botToken,"sendMessage",{chat_id:msg.chat.id,
-              text:"سلام! برای بازی آنلاین از صفحه‌ی بازی روی دکمه‌ی بررسی عضویت بزن."});
+            await send(msg.chat.id,
+              "سلام! برای بازی آنلاین از صفحه‌ی بازی روی دکمه‌ی بررسی عضویت بزن.");
           }
         }
       }
@@ -265,7 +404,7 @@ export class GameRoom {
       if(!(await this.adminSession(request)))return jsonResp({error:"unauthorized"},401);
       if(path==="/api/admin/state"&&request.method==="GET"){
         return jsonResp({botUsername:cfg.botUsername,hasToken:!!cfg.botToken,
-          channels:cfg.channels,enabled:gateEnabled(cfg)});
+          channels:cfg.channels,enabled:gateEnabled(cfg),gateOn:cfg.gateOn!==false});
       }
       if(path==="/api/admin/token"&&request.method==="POST"){
         const token=String(body.token||"").trim();
@@ -279,7 +418,7 @@ export class GameRoom {
         const origin=new URL(request.url).origin;
         const wh=await tgApi(token,"setWebhook",{
           url:origin+"/tg/webhook",secret_token:cfg.webhookSecret,
-          allowed_updates:["message"]});
+          allowed_updates:["message","callback_query"]});
         return jsonResp({ok:true,botUsername:cfg.botUsername,webhook:!!wh.ok,
           webhookError:wh.ok?null:(wh.description||"setWebhook failed")});
       }
@@ -419,4 +558,5 @@ export default {
   }
 };
 
-export { applyClick, freshGame, normalizeChannelInput, gateEnabled };
+export { applyClick, freshGame, normalizeChannelInput, gateEnabled,
+  panelText, mainKeyboard, listKeyboard, settingsKeyboard, ADMIN_ID };
