@@ -205,6 +205,18 @@ export class GameRoom {
     return this.cfg;
   }
   async saveCfg(){await this.state.storage.put("cfg",this.cfg);}
+  // Self-heal webhooks registered before inline buttons existed: an old
+  // registration may only allow "message" updates, which silently drops
+  // every callback_query and makes panel buttons look dead.
+  async ensureWebhook(cfg,origin,force=false){
+    if(!cfg.botToken||!cfg.webhookSecret)return;
+    const now=Date.now();
+    if(!force&&cfg.webhookFixedAt&&now-cfg.webhookFixedAt<3600*1000)return;
+    cfg.webhookFixedAt=now;await this.saveCfg();
+    await tgApi(cfg.botToken,"setWebhook",{
+      url:origin+"/tg/webhook",secret_token:cfg.webhookSecret,
+      allowed_updates:["message","callback_query"]});
+  }
   async adminSession(request){
     const cfg=await this.loadCfg();
     const auth=request.headers.get("Authorization")||"";
@@ -230,6 +242,7 @@ export class GameRoom {
       ? await request.json().catch(()=>({})) : {};
 
     if(path==="/api/gate"&&request.method==="GET"){
+      await this.ensureWebhook(cfg,new URL(request.url).origin);
       return jsonResp({enabled:gateEnabled(cfg),configured:!!cfg.passHash,
         botUsername:cfg.botUsername,channels:publicChannels(cfg)});
     }
@@ -368,11 +381,7 @@ export class GameRoom {
         }
         if(isAdmin&&/^\/(admin|panel|cancel)\b/.test(textIn)){
           cfg.adminAwait=null;await this.saveCfg();
-          // Self-heal webhooks registered before inline buttons existed.
-          await tgApi(cfg.botToken,"setWebhook",{
-            url:new URL(request.url).origin+"/tg/webhook",
-            secret_token:cfg.webhookSecret,
-            allowed_updates:["message","callback_query"]});
+          await this.ensureWebhook(cfg,new URL(request.url).origin,true);
           await send(msg.chat.id,panelText(cfg),mainKeyboard());
           return jsonResp({ok:true});
         }
@@ -394,6 +403,7 @@ export class GameRoom {
               : "✅ عضویتت تأیید شد؛ برگرد به صفحه‌ی بازی و شروع کن.";
             await send(msg.chat.id,text);
           }else if(isAdmin){
+            await this.ensureWebhook(cfg,new URL(request.url).origin,true);
             await send(msg.chat.id,panelText(cfg),mainKeyboard());
           }else{
             await send(msg.chat.id,
