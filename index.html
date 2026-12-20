@@ -127,20 +127,21 @@ const POS=[[0,0],[3,0],[6,0],[1,1],[3,1],[5,1],[2,2],[3,2],[4,2],[0,3],[1,3],[2,
 const ADJ=[[1,9],[0,2,4],[1,14],[4,10],[1,3,5,7],[4,13],[7,11],[4,6,8],[7,12],[0,10,21],[3,9,11,18],[6,10,15],[8,13,17],[5,12,14,20],[2,13,23],[11,16],[15,17,19],[12,16],[10,19],[16,18,20,22],[13,19],[9,22],[19,21,23],[14,22]];
 const MILLS=[[0,1,2],[3,4,5],[6,7,8],[9,10,11],[12,13,14],[15,16,17],[18,19,20],[21,22,23],[0,9,21],[3,10,18],[6,11,15],[1,4,7],[16,19,22],[8,12,17],[5,13,20],[2,14,23]];
 const T={
- fa:{dir:"rtl",title:"دوز نه‌تایی",sub:"سه مهره در یک ردیف بچین و مهره‌ی حریف را حذف کن",ai:"🤖 بازی با هوش مصنوعی",two:"👥 دونفره",online:"🌐 آنلاین دونفره",wait:"منتظر حریفیم…",oppGone:"حریف قطع شد؛ منتظر برگشتنشیم…",reconnecting:"اتصالت قطع شد؛ دارم خودکار دوباره وصل می‌شم…",youOnline:"تو",opp:"حریف",reset:"شروع دوباره",p1:"طلایی",p2:"مشکی",you:"تو (طلایی)",cpu:"هوش مصنوعی (مشکی)",
+ fa:{dir:"rtl",title:"دوز نه‌تایی",sub:"سه مهره در یک ردیف بچین و مهره‌ی حریف را حذف کن",ai:"🤖 بازی با هوش مصنوعی",two:"👥 دونفره",online:"🌐 آنلاین دونفره",wait:"منتظر حریفیم…",oppGone:"حریف قطع شد؛ منتظر برگشتنشیم…",reconnecting:"اتصالت قطع شد؛ دارم خودکار دوباره وصل می‌شم…",youOnline:"تو",opp:"حریف",reset:"شروع دوباره",resetAccept:"قبول شروع دوباره؟",resetReqOpp:"حریف درخواست شروع دوباره داده",resetWaiting:"منتظر قبول حریف",p1:"طلایی",p2:"مشکی",you:"تو (طلایی)",cpu:"هوش مصنوعی (مشکی)",
    place:p=>`${p}: یک مهره بگذار`,move:p=>`${p}: مهره‌ات را حرکت بده`,fly:p=>`${p}: فقط سه مهره داری؛ به هر خانه‌ی خالی بپر`,remove:p=>`${p}: دوز شد! یک مهره‌ی حریف را حذف کن`,win:p=>`🏆 ${p} برنده شد!`,draw:"🤝 مساوی شد؛ ۱۰۰ حرکت بدون حذف مهره",thinking:"هوش مصنوعی دارد فکر می‌کند…",
    foot:"ساخته‌شده با وایب‌کدینگ ✨",leave:"خروج",chatPh:"پیام بنویس…",send:"ارسال",newMsg:"پیام تازه ↓",typing:n=>n+" داره می‌نویسه…",nameTitle:"اسمت چیه؟",namePh:"نام تو",startGame:"شروع بازی",back:"بازگشت",player:"بازیکن",connFail:"اتصال برقرار نشد؛ شاید اتاق پر باشد یا اینترنت قطع است.",retry:"تلاش دوباره",helpTitle:"راهنمای بازی",helpClose:"بستن",helpBody:"<p>هر بازیکن ۹ مهره دارد. اول مهره‌ها را یکی‌یکی روی نقطه‌ها بگذارید.</p><p>هر وقت سه مهره‌ی خودت را در یک ردیف چیدی (دوز)، یک مهره از حریف بردار؛ مهره‌ای که خودش در دوز است فقط وقتی برداشته می‌شود که مهره‌ی آزاد دیگری نباشد.</p><p>بعد از چیدن همه‌ی مهره‌ها، نوبتی مهره‌ات را به نقطه‌ی خالیِ کنارش حرکت بده. وقتی فقط سه مهره برایت ماند، می‌توانی به هر نقطه‌ی خالی پرواز کنی.</p><p>برنده کسی است که حریفش را به دو مهره برساند یا راه حرکتش را ببندد.</p>"},
- en:{dir:"ltr",title:"Nine Men's Morris",sub:"Form a mill of three to remove an opponent's piece",ai:"🤖 Play vs AI",two:"👥 Two players",online:"🌐 Online 2P",wait:"Waiting for opponent…",oppGone:"Opponent disconnected; waiting for them to return…",reconnecting:"Your connection dropped; reconnecting automatically…",youOnline:"You",opp:"Opponent",reset:"New game",p1:"Gold",p2:"Black",you:"You (Gold)",cpu:"AI (Black)",
+ en:{dir:"ltr",title:"Nine Men's Morris",sub:"Form a mill of three to remove an opponent's piece",ai:"🤖 Play vs AI",two:"👥 Two players",online:"🌐 Online 2P",wait:"Waiting for opponent…",oppGone:"Opponent disconnected; waiting for them to return…",reconnecting:"Your connection dropped; reconnecting automatically…",youOnline:"You",opp:"Opponent",reset:"New game",resetAccept:"Accept restart?",resetReqOpp:"Opponent asked to restart",resetWaiting:"Waiting for opponent to accept",p1:"Gold",p2:"Black",you:"You (Gold)",cpu:"AI (Black)",
    place:p=>`${p}: place a piece`,move:p=>`${p}: move a piece`,fly:p=>`${p}: only three left — fly to any empty point`,remove:p=>`${p}: mill! Remove an opponent's piece`,win:p=>`🏆 ${p} wins!`,draw:"🤝 Draw — 100 moves without a capture",thinking:"AI is thinking…",
    foot:"Built with vibe coding ✨",leave:"Leave",chatPh:"Type a message…",send:"Send",newMsg:"New message ↓",typing:n=>n+" is typing…",nameTitle:"What's your name?",namePh:"Your name",startGame:"Start game",back:"Back",player:"Player",connFail:"Could not connect — the room may be full, or the connection is down.",retry:"Try again",helpTitle:"How to play",helpClose:"Close",helpBody:"<p>Each player has 9 pieces. First, place them one by one on the points.</p><p>Whenever you line up three of your pieces (a mill), remove one opponent piece. A piece inside a mill can only be taken when no free piece remains.</p><p>After all pieces are placed, take turns moving a piece to an adjacent empty point. With only three pieces left, you can fly to any empty point.</p><p>You win by reducing your opponent to two pieces or blocking all their moves.</p>"}
 };
 const memStore={};
 function storeGet(k){try{return localStorage.getItem(k);}catch(e){return k in memStore?memStore[k]:null;}}
 function storeSet(k,v){memStore[k]=v;try{localStorage.setItem(k,v);}catch(e){}}
-let lang="fa", vsAI=true, online=false, myPlayer=0, ws=null, oppJoined=false, oppOnline=false;
+let lang=storeGet("morris-lang")==="en"?"en":"fa", vsAI=true, online=false, myPlayer=0, ws=null, oppJoined=false, oppOnline=false;
 let myName=storeGet("morris-name")||"", oppName="", chatMsgs=[], typingUntil=0, pendingRoom=null;
 let reconnecting=false, reconnectTimer=null, reconnectDelay=1000, pingTimer=null, onlineRoom="", onlineToken="";
 let welcomed=false, preWelcomeFails=0, connFailed=false;
+let resetReqBy=0, aiTimer=null, aiGen=0;
 let lastSeen=0, watchdogTimer=null, ackTimer=null;
 const ONLINE_WS="wss://morris-online.o8jmoayb87zsv-hymnje7vqj.workers.dev/ws";
 
@@ -200,7 +201,8 @@ const ICON_SOUND_OFF='<svg viewBox="0 0 24 24" width="30" height="30" fill="none
 function renderSoundBtn(){const b=document.getElementById("soundBtn");if(b)b.innerHTML=soundOn?ICON_SOUND_ON:ICON_SOUND_OFF;}
 document.addEventListener("pointerdown",()=>ensureAudio(),{passive:true});
 let board, toPlace, turn, selected, mustRemove, winner, aiBusy, quietMoves;
-function reset(){board=Array(24).fill(0);toPlace=[9,9];turn=1;selected=null;mustRemove=false;winner=0;aiBusy=false;quietMoves=0;render();}
+function cancelAI(){aiGen++;if(aiTimer){clearTimeout(aiTimer);aiTimer=null;}}
+function reset(){cancelAI();board=Array(24).fill(0);toPlace=[9,9];turn=1;selected=null;mustRemove=false;winner=0;aiBusy=false;quietMoves=0;render();}
 const count=p=>board.filter(v=>v===p).length;
 const inMill=(b,i,p)=>MILLS.some(m=>m.includes(i)&&m.every(j=>b[j]===p));
 function removable(b,p){const all=b.map((v,i)=>v===p?i:-1).filter(i=>i>=0);const free=all.filter(i=>!inMill(b,i,p));return free.length?free:all;}
@@ -224,7 +226,7 @@ function applyMove(state,p,m){const b=state.b.slice();if(m.from!==null)b[m.from]
   return{b,place:state.place.map((v,i)=>i===p-1&&m.from===null?v-1:v)};}
 function evaluate(state){
   const b=state.b,c1=b.filter(v=>v===1).length,c2=b.filter(v=>v===2).length;
-  if(state.place[0]===0&&c1<3)return -10000; if(state.place[1]===0&&c2<3)return 10000;
+  if(state.place[0]===0&&c1<3)return 10000; if(state.place[1]===0&&c2<3)return -10000;
   let s=(c2-c1)*160+(state.place[1]-state.place[0])*0;
   for(const m of MILLS){const v=m.map(i=>b[i]);const n2=v.filter(x=>x===2).length,n1=v.filter(x=>x===1).length;
     if(n2===3)s+=130;else if(n2===2&&n1===0)s+=65; if(n1===3)s-=130;else if(n1===2&&n2===0)s-=75;}
@@ -246,7 +248,7 @@ function search(state,p,depth,alpha=-Infinity,beta=Infinity){
 function aiMove(){
   const state={b:board.slice(),place:toPlace.slice()};
   const moves=legalMoves(board,2,toPlace[1]); if(!moves.length){winner=1;playWinLose(1);render();return;}
-  const depth=3;
+  const depth=(toPlace[0]===0&&toPlace[1]===0&&count(1)===3&&count(2)===3)?2:3;
   let best=-Infinity,cands=[];
   for(const m of moves){const s=search(applyMove(state,2,m),1,depth-1)+Math.random()*4;
     if(s>best+0.001){best=s;cands=[m];}else if(Math.abs(s-best)<=0.001)cands.push(m);}
@@ -257,11 +259,12 @@ function aiMove(){
 }
 function finishTurn(captured){
   if(toPlace[0]===0&&toPlace[1]===0)quietMoves=captured?0:quietMoves+1;
-  if(quietMoves>=100){winner=-1;render();return;}
   const other=3-turn;
   if(toPlace[other-1]===0&&(count(other)<3||legalMoves(board,other,0).length===0)){winner=turn;playWinLose(winner);render();return;}
+  if(quietMoves>=100){winner=-1;render();return;}
   turn=other;render();
-  if(vsAI&&turn===2&&!winner){aiBusy=true;render();setTimeout(()=>{aiBusy=false;aiMove();},450);}
+  if(vsAI&&turn===2&&!winner){aiBusy=true;render();const gen=aiGen;
+    aiTimer=setTimeout(()=>{aiTimer=null;if(gen!==aiGen||online||!vsAI||winner||turn!==2)return;aiBusy=false;aiMove();},450);}
 }
 function afterAction(i){
   if(inMill(board,i,turn)&&count(3-turn)>0){sfx.mill();buzz([25,40,25]);mustRemove=true;selected=null;render();}
@@ -289,10 +292,10 @@ function click(i){
 }
 function pname(p){const t=T[lang];if(online){const n=p===myPlayer?myName:oppName;return (n||(p===myPlayer?t.youOnline:t.opp))+" ("+(p===1?t.p1:t.p2)+")";}return vsAI?(p===1?t.you:t.cpu):(p===1?t.p1:t.p2);}
 function render(){
-  document.body.classList.toggle("onlineStarted",online&&oppJoined);
+  document.body.classList.toggle("onlineStarted",online);
   document.body.classList.toggle("waitingOpp",online&&!oppJoined);document.body.classList.toggle("connFailed",online&&connFailed);
   const t=T[lang];document.documentElement.lang=lang;document.documentElement.dir=t.dir;
-  document.getElementById("title").textContent=t.title;document.getElementById("subtitle").textContent=t.sub;resetBtn.textContent=t.reset;langBtn.textContent=lang==="fa"?"English":"فارسی";foot.textContent=t.foot;
+  document.getElementById("title").textContent=t.title;document.getElementById("subtitle").textContent=t.sub;resetBtn.textContent=(online&&myPlayer&&resetReqBy&&resetReqBy!==myPlayer)?t.resetAccept:t.reset;langBtn.textContent=lang==="fa"?"English":"فارسی";foot.textContent=t.foot;
   document.getElementById("leaveBtn").textContent=t.leave;
   document.getElementById("chatInput").placeholder=t.chatPh;
   document.getElementById("chatSend").textContent=t.send;
@@ -308,8 +311,10 @@ function render(){
   name1.textContent=pname(1);name2.textContent=pname(2);name1.className=turn===1&&!winner?"turnName":"";name2.className=turn===2&&!winner?"turnName":"";
   count1.textContent=`${count(1)}${toPlace[0]?" +"+toPlace[0]:""}`;
   count2.textContent=`${count(2)}${toPlace[1]?" +"+toPlace[1]:""}`;
-  document.getElementById("status").textContent=online&&connFailed?t.connFail:online&&reconnecting?t.reconnecting:online&&!oppJoined?t.wait:online&&oppJoined&&!oppOnline&&!winner?t.oppGone:winner===-1?t.draw:winner?t.win(pname(winner)):aiBusy?t.thinking:mustRemove?t.remove(pname(turn))
+  let statusText=online&&connFailed?t.connFail:online&&reconnecting?t.reconnecting:online&&!oppJoined?t.wait:online&&oppJoined&&!oppOnline&&!winner?t.oppGone:winner===-1?t.draw:winner?t.win(pname(winner)):aiBusy?t.thinking:mustRemove?t.remove(pname(turn))
     :toPlace[turn-1]>0?t.place(pname(turn)):count(turn)===3?t.fly(pname(turn)):t.move(pname(turn));
+  if(online&&myPlayer&&resetReqBy&&!connFailed&&!reconnecting)statusText+=" • "+(resetReqBy===myPlayer?t.resetWaiting:t.resetReqOpp);
+  document.getElementById("status").textContent=statusText;
   const xy=i=>[70+POS[i][0]*93.33,70+POS[i][1]*93.33];
   let hints=[];
   if(!winner&&!mustRemove&&!(vsAI&&turn===2)&&(!online||(turn===myPlayer&&!reconnecting))){
@@ -328,6 +333,7 @@ function render(){
 }
 const boardEl=document.getElementById("board");
 function leaveOnline(){
+  cancelAI();resetReqBy=0;
   if(reconnectTimer){clearTimeout(reconnectTimer);reconnectTimer=null;}
   if(pingTimer){clearInterval(pingTimer);pingTimer=null;}
   if(watchdogTimer){clearInterval(watchdogTimer);watchdogTimer=null;}
@@ -335,6 +341,17 @@ function leaveOnline(){
   if(ws){ws.onclose=null;ws.onerror=null;try{ws.close();}catch(e){}ws=null;}
   online=false;myPlayer=0;oppJoined=false;oppOnline=false;reconnecting=false;reconnectDelay=1000;onlineRoom="";onlineToken="";welcomed=false;preWelcomeFails=0;connFailed=false;
   chatMsgs=[];oppName="";
+}
+function isValidGame(g){
+  return !!g&&typeof g==="object"&&Array.isArray(g.board)&&g.board.length===24
+    &&g.board.every(v=>v===0||v===1||v===2)
+    &&Array.isArray(g.toPlace)&&g.toPlace.length===2
+    &&g.toPlace.every(v=>Number.isInteger(v)&&v>=0&&v<=9)
+    &&(g.turn===1||g.turn===2)
+    &&(g.selected===null||g.selected===undefined||(Number.isInteger(g.selected)&&g.selected>=0&&g.selected<24))
+    &&(g.mustRemove===undefined||typeof g.mustRemove==="boolean")
+    &&(g.winner===undefined||g.winner===-1||g.winner===0||g.winner===1||g.winner===2)
+    &&(g.quietMoves===undefined||(typeof g.quietMoves==="number"&&isFinite(g.quietMoves)&&g.quietMoves>=0));
 }
 function connectOnline(){
   if(!online||!onlineRoom||!onlineToken)return;
@@ -354,10 +371,12 @@ function connectOnline(){
   ws.onmessage=e=>{
     if(sock!==ws)return;
     lastSeen=Date.now();
-    const m=JSON.parse(e.data);
-    if(m.game&&ackTimer){clearTimeout(ackTimer);ackTimer=null;}
-    if(m.type==="welcome"){myPlayer=m.you;reconnecting=false;reconnectDelay=1000;welcomed=true;preWelcomeFails=0;connFailed=false;}
-    if(m.game){const prevBoard=board?board.slice():null,prevMust=mustRemove,prevWinner=winner;
+    let m=null;try{m=JSON.parse(e.data);}catch(err){return;}
+    if(!m||typeof m!=="object")return;
+    const validGame=isValidGame(m.game);
+    if(validGame&&ackTimer){clearTimeout(ackTimer);ackTimer=null;}
+    if(m.type==="welcome"&&(m.you===1||m.you===2)){myPlayer=m.you;reconnecting=false;reconnectDelay=1000;welcomed=true;preWelcomeFails=0;connFailed=false;}
+    if(validGame){const prevBoard=board?board.slice():null,prevMust=mustRemove,prevWinner=winner;
       board=m.game.board;toPlace=m.game.toPlace;turn=m.game.turn;selected=m.game.selected;
       mustRemove=m.game.mustRemove;winner=m.game.winner;quietMoves=m.game.quietMoves;
       if(prevBoard&&m.type!=="welcome"&&prevBoard.join()!==board.join()){
@@ -374,11 +393,15 @@ function connectOnline(){
         }
       }
       if(winner&&winner!==prevWinner)playWinLose(winner);}
-    if(m.joined)oppJoined=!!(m.joined[1]&&m.joined[2]);
-    if(m.online&&myPlayer)oppOnline=!!m.online[3-myPlayer];
-    if(m.names&&myPlayer){oppName=m.names[3-myPlayer]||oppName;if(m.names[myPlayer])myName=m.names[myPlayer];}
-    if(m.chat){chatMsgs=m.chat;renderChat(true);}
-    if(m.type==="chat"&&m.entry){chatMsgs.push(m.entry);renderChat(m.entry.from===myPlayer);spawnDanmaku(m.entry);if(m.entry.from!==myPlayer){sfx.chat();buzz(15);}}
+    if(("resetReq" in m)||(validGame&&"resetReq" in m.game)){
+      const rr=("resetReq" in m)?m.resetReq:m.game.resetReq;
+      resetReqBy=(rr&&(rr.by===1||rr.by===2))?rr.by:0;
+    }else if(validGame&&board.every(v=>v===0)&&toPlace[0]===9&&toPlace[1]===9)resetReqBy=0;
+    if(m.joined&&typeof m.joined==="object")oppJoined=!!(m.joined[1]&&m.joined[2]);
+    if(m.online&&typeof m.online==="object"&&myPlayer)oppOnline=!!m.online[3-myPlayer];
+    if(m.names&&typeof m.names==="object"&&myPlayer){oppName=m.names[3-myPlayer]||oppName;if(m.names[myPlayer])myName=m.names[myPlayer];}
+    if(Array.isArray(m.chat)){chatMsgs=m.chat.slice(-200);renderChat(true);}
+    if(m.type==="chat"&&m.entry&&typeof m.entry==="object"&&typeof m.entry.text==="string"){chatMsgs.push(m.entry);if(chatMsgs.length>200)chatMsgs=chatMsgs.slice(-200);renderChat(m.entry.from===myPlayer);spawnDanmaku(m.entry);if(m.entry.from!==myPlayer){sfx.chat();buzz(15);}}
     if(m.type==="typing"){typingUntil=Date.now()+2500;renderTyping();}
     render();
   };
@@ -396,11 +419,20 @@ function connectOnline(){
   };
 }
 function renderInvite(){/* invite box removed: invites are sent from the bot */}
+function randomRoomCode(){
+  const chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const bytes=new Uint8Array(8);crypto.getRandomValues(bytes);
+  let code="";for(const b of bytes)code+=chars[b%chars.length];return code;
+}
+function randomRoomToken(){
+  const bytes=new Uint8Array(16);crypto.getRandomValues(bytes);
+  return "t-"+Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");
+}
 function startOnline(room){
   leaveOnline();online=true;vsAI=false;reset();
-  if(!room){room="";const chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";for(let k=0;k<6;k++)room+=chars[Math.floor(Math.random()*chars.length)];}
+  if(!room)room=randomRoomCode();
   let token=storeGet("morris-token-"+room);
-  if(!token){token="t-"+Math.random().toString(36).slice(2)+Date.now().toString(36);storeSet("morris-token-"+room,token);}
+  if(!token){token=randomRoomToken();storeSet("morris-token-"+room,token);}
   history.replaceState(null,"","?room="+room);
   onlineRoom=room;onlineToken=token;reconnecting=false;reconnectDelay=1000;welcomed=false;preWelcomeFails=0;connFailed=false;
   renderInvite();
@@ -431,7 +463,7 @@ function renderChat(scroll){
   const log=document.getElementById("chatLog");
   const nearBottom=log.scrollHeight-log.scrollTop-log.clientHeight<80;
   log.innerHTML="";
-  for(const e of chatMsgs){
+  for(const e of chatMsgs.slice(-200)){
     const d=document.createElement("div");
     d.className="chatMsg "+(e.from===myPlayer?"me":"them");
     const b=document.createElement("b");b.textContent=e.name||(e.from===myPlayer?myName:oppName)||"";
@@ -506,7 +538,7 @@ document.getElementById("nameModal").onclick=e=>{if(e.target.id==="nameModal")ca
 document.getElementById("nameInput").addEventListener("keydown",e=>{if(e.key==="Enter")document.getElementById("nameOk").click();});
 document.getElementById("retryBtn").onclick=()=>{if(!connFailed)return;connFailed=false;preWelcomeFails=0;reconnectDelay=1000;connectOnline();render();};
 resetBtn.onclick=()=>{if(online){if(ws&&ws.readyState===1)ws.send(JSON.stringify({type:"reset"}));}else reset();};
-langBtn.onclick=()=>{lang=lang==="fa"?"en":"fa";render();renderInvite();renderTyping();};
+langBtn.onclick=()=>{lang=lang==="fa"?"en":"fa";storeSet("morris-lang",lang);render();renderInvite();renderTyping();};
 renderSoundBtn();
 document.getElementById("soundBtn").onclick=()=>{soundOn=!soundOn;storeSet("morris-sound",soundOn?"on":"off");renderSoundBtn();if(soundOn)sfx.place();};
 document.addEventListener("visibilitychange",()=>{
@@ -521,7 +553,7 @@ window.addEventListener("online",()=>{
 
 // ---- Mandatory channel membership gate (managed in the bot) ----
 const ONLINE_API="https://morris-online.o8jmoayb87zsv-hymnje7vqj.workers.dev";
-let gatePollTimer=null, gateRoom=null;
+let gatePollTimer=null, gateRoom=null, gateRetry=false;
 async function apiFetch(path,opts){
   opts=opts||{};
   if(window.AbortController&&!opts.signal){
@@ -538,25 +570,39 @@ function gateTexts(){
        join:"📢 ورود به کانال",bot:"✅ بررسی عضویت",back:"بازگشت",
        waiting:"منتظر تأیید رباتیم… در تلگرام روی Start بزن.",
        notmember:"هنوز عضو همه‌ی کانال‌ها نیستی؛ عضو شو تا خودکار بررسی شود.",
-       expired:"مهلت بررسی تمام شد؛ دوباره دکمه را بزن.",ok:"✅ عضویت تأیید شد!"}
+       expired:"مهلت بررسی تمام شد؛ دوباره دکمه را بزن.",ok:"✅ عضویت تأیید شد!",retry:"تلاش دوباره",gateError:"بررسی عضویت انجام نشد؛ اینترنت یا سرور مشکل دارد. دوباره تلاش کن.",linkSent:"✅ لینک ورود در ربات تلگرام ارسال شده؛ روی آن بزن تا وارد بازی شوی."}
     :{title:"Channel membership required",text:"1) Join the channels with the join buttons. 2) Then tap Verify so the Telegram bot checks your membership:",
        join:"📢 Join channel",bot:"✅ Verify membership",back:"Back",
        waiting:"Waiting for the bot… tap Start in Telegram.",
        notmember:"You are not a member of all channels yet; join and it re-checks automatically.",
-       expired:"Verification timed out; tap the button again.",ok:"✅ Membership verified!"};
+       expired:"Verification timed out; tap the button again.",ok:"✅ Membership verified!",retry:"Try again",gateError:"Membership check failed — connection or server problem. Please try again.",linkSent:"✅ The entry link was sent in the Telegram bot; tap it to enter the game."};
+}
+function showGateError(room){
+  closeGate();gateRoom=room;gateRetry=true;
+  const t=gateTexts();
+  document.getElementById("gateTitle").textContent=t.title;
+  document.getElementById("gateText").textContent=t.gateError;
+  document.getElementById("gateBotBtn").textContent=t.retry;
+  document.getElementById("gateCancel").textContent=t.back;
+  document.getElementById("gateMsg").textContent="";
+  document.getElementById("gateChannels").innerHTML="";
+  document.getElementById("gateModal").style.display="flex";
 }
 async function gateThenName(room){
-  let gate=null;
-  try{gate=(await apiFetch("/api/gate")).data;}catch(e){}
-  if(!gate||!gate.enabled){askNameThen(room);return;}
+  gateRetry=false;
+  let gateRes=null;
+  try{gateRes=await apiFetch("/api/gate");}catch(e){}
+  if(!gateRes||gateRes.status!==200||!gateRes.data||typeof gateRes.data.enabled!=="boolean"){showGateError(room);return;}
+  const gate=gateRes.data;
+  if(!gate.enabled){askNameThen(room);return;}
   const play=storeGet("morris-play-token")||"";
   if(play){
-    try{
-      const chk=(await apiFetch("/api/auth/check?play="+encodeURIComponent(play))).data;
-      if(chk&&chk.ok){askNameThen(room);return;}
-    }catch(e){}
+    let chkRes=null;
+    try{chkRes=await apiFetch("/api/auth/check?play="+encodeURIComponent(play));}catch(e){}
+    if(chkRes&&chkRes.status===200&&chkRes.data&&chkRes.data.ok===true){askNameThen(room);return;}
+    if(!(chkRes&&chkRes.data&&chkRes.data.ok===false)){showGateError(room);return;}
   }
-  gateRoom=room;
+  gateRoom=room;gateRetry=false;
   const t=gateTexts();
   document.getElementById("gateTitle").textContent=t.title;
   document.getElementById("gateText").textContent=t.text;
@@ -564,10 +610,11 @@ async function gateThenName(room){
   document.getElementById("gateCancel").textContent=t.back;
   document.getElementById("gateMsg").textContent="";
   const box=document.getElementById("gateChannels");box.innerHTML="";
-  for(const ch of gate.channels||[]){
+  for(const ch of (Array.isArray(gate.channels)?gate.channels:[])){
+    if(!ch||typeof ch!=="object")continue;
     const row=document.createElement("div");row.className="chanRow";
     const name=document.createElement("span");name.className="grow";
-    name.textContent=ch.title+(ch.username?" (@"+ch.username+")":"");
+    name.textContent=(ch.title||"")+(ch.username?" (@"+ch.username+")":"");
     row.appendChild(name);
     if(ch.link){const a=document.createElement("a");a.href=ch.link;a.target="_blank";
       a.rel="noopener";a.textContent=t.join;row.appendChild(a);}
@@ -576,6 +623,7 @@ async function gateThenName(room){
   document.getElementById("gateModal").style.display="flex";
 }
 function closeGate(){
+  gateRetry=false;
   if(gatePollTimer){clearInterval(gatePollTimer);gatePollTimer=null;}
   document.getElementById("gateModal").style.display="none";
 }
@@ -584,11 +632,12 @@ document.getElementById("gateCancel").onclick=()=>{
   if(!online)history.replaceState(null,"",location.pathname);
 };
 document.getElementById("gateBotBtn").onclick=async()=>{
+  if(gateRetry){const room=gateRoom;closeGate();gateThenName(room);return;}
   const t=gateTexts(),msg=document.getElementById("gateMsg");
   msg.textContent=t.waiting;
   let start=null;
-  try{start=(await apiFetch("/api/auth/start",{method:"POST"})).data;}catch(e){}
-  if(!start||!start.code){msg.textContent=t.expired;return;}
+  try{start=(await apiFetch("/api/auth/start",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({room:gateRoom})})).data;}catch(e){}
+  if(!start||!start.code||!start.deepLink){msg.textContent=t.gateError;return;}
   window.open(start.deepLink,"_blank");
   if(gatePollTimer)clearInterval(gatePollTimer);
   let tries=0;
@@ -596,13 +645,13 @@ document.getElementById("gateBotBtn").onclick=async()=>{
     tries++;
     let poll=null;
     try{poll=(await apiFetch("/api/auth/poll?code="+encodeURIComponent(start.code))).data;}catch(e){}
-    if(!poll)return;
+    if(!poll||typeof poll.status!=="string"){
+      if(tries>150){clearInterval(gatePollTimer);gatePollTimer=null;msg.textContent=t.expired;}
+      return;
+    }
     if(poll.status==="ok"){
       clearInterval(gatePollTimer);gatePollTimer=null;
-      storeSet("morris-play-token",poll.playToken);
-      msg.textContent=t.ok;
-      const room=gateRoom;gateRoom=null;
-      setTimeout(()=>{closeGate();askNameThen(room);},600);
+      msg.textContent=t.linkSent;
     }else if(poll.status==="notmember"){msg.textContent=t.notmember;}
     else if(poll.status==="expired"||tries>150){
       clearInterval(gatePollTimer);gatePollTimer=null;msg.textContent=t.expired;
@@ -615,6 +664,13 @@ reset();
 const startParams=new URLSearchParams(location.search);
 const startRoom=startParams.get("room");
 const startMode=(startParams.get("mode")||"").toLowerCase();
+const startPlay=startParams.get("play");
+if(startPlay){
+  storeSet("morris-play-token",startPlay);
+  startParams.delete("play");
+  const qs=startParams.toString();
+  history.replaceState(null,"",location.pathname+(qs?"?"+qs:"")+location.hash);
+}
 if(startRoom&&/^[A-Za-z0-9]{4,12}$/.test(startRoom))gateThenName(startRoom.toUpperCase());
 else if(startMode==="online")gateThenName(null);
 else if(startMode==="2p"){vsAI=false;reset();}
