@@ -18,9 +18,9 @@ function hasMoves(g,p){
 }
 function finishTurn(g,captured){
   if(g.toPlace[0]===0&&g.toPlace[1]===0)g.quietMoves=captured?0:g.quietMoves+1;
-  if(g.quietMoves>=100){g.winner=-1;return;}
   const other=3-g.turn;
   if(g.toPlace[other-1]===0&&(count(g,other)<3||!hasMoves(g,other))){g.winner=g.turn;return;}
+  if(g.quietMoves>=100){g.winner=-1;return;}
   g.turn=other;
 }
 function afterAction(g,i){
@@ -71,13 +71,32 @@ const CORS={"Access-Control-Allow-Origin":"https://hamedshahi5.github.io",
   "Access-Control-Allow-Methods":"GET,POST,DELETE,OPTIONS",
   "Access-Control-Allow-Headers":"Content-Type,Authorization"};
 function jsonResp(obj,status=200){return new Response(JSON.stringify(obj),
-  {status,headers:{"Content-Type":"application/json",...CORS}});}
+  {status,headers:{"Content-Type":"application/json",
+    "X-Content-Type-Options":"nosniff","Cache-Control":"no-store",...CORS}});}
 async function tgApi(token,method,params){
-  const r=await fetch(`https://api.telegram.org/bot${token}/${method}`,{
-    method:"POST",headers:{"Content-Type":"application/json"},
-    body:JSON.stringify(params||{})});
-  let data=null; try{data=await r.json();}catch(e){}
-  return data||{ok:false,description:"bad telegram response"};
+  try{
+    const ctl=new AbortController();
+    const timer=setTimeout(()=>ctl.abort(),8000);
+    let r;
+    try{
+      r=await fetch(`https://api.telegram.org/bot${token}/${method}`,{
+        method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify(params||{}),signal:ctl.signal});
+    }finally{clearTimeout(timer);}
+    let data=null; try{data=await r.json();}catch(e){}
+    return data||{ok:false,description:"bad telegram response"};
+  }catch(e){return {ok:false,description:"telegram unreachable"};}
+}
+// Simple in-config rate limiter: returns true when the action is allowed.
+function rateOk(cfg,key,limit,windowMs){
+  const now=Date.now();
+  cfg.rates=cfg.rates||{};
+  const arr=(cfg.rates[key]||[]).filter(t=>now-t<windowMs);
+  if(arr.length>=limit){cfg.rates[key]=arr;return false;}
+  arr.push(now);cfg.rates[key]=arr;
+  const keys=Object.keys(cfg.rates);
+  if(keys.length>500)for(const k of keys.slice(0,keys.length-500))delete cfg.rates[k];
+  return true;
 }
 function normalizeChannelInput(raw){
   let v=String(raw||"").trim();
@@ -88,9 +107,17 @@ function normalizeChannelInput(raw){
   return null;
 }
 const MEMBER_OK=new Set(["creator","administrator","member"]);
+// Returns the list of channels the user is NOT a member of. A Telegram
+// API failure is reported separately (entry.error) so callers can say
+// "try again" instead of locking everyone out as non-members.
+// Results are cached briefly per user + gate version to avoid hammering
+// Telegram (up to 10 getChatMember calls per check otherwise).
 async function checkMembership(cfg,uid){
-  // All configured channels are required at the same time: the player
-  // must be a member of every one of them.
+  const ver=cfg.gateVersion||0;
+  cfg.memberCache=cfg.memberCache||{};
+  const ck=uid+":"+ver;
+  const hit=cfg.memberCache[ck];
+  if(hit&&Date.now()-hit.at<60000)return hit.missing;
   const results=await Promise.all((cfg.channels||[]).map(async ch=>{
     const r=await tgApi(cfg.botToken,"getChatMember",{chat_id:ch.chatId,user_id:uid});
     const st=r&&r.ok&&r.result?r.result.status:null;
@@ -99,13 +126,47 @@ async function checkMembership(cfg,uid){
       link:ch.link||(ch.username?("https://t.me/"+ch.username):null),
       error:r&&!r.ok?(r.description||"check failed"):null};
   }));
-  return results.filter(Boolean);
+  const missing=results.filter(Boolean);
+  if(!missing.some(m=>m.error)){
+    cfg.memberCache[ck]={at:Date.now(),missing};
+    const keys=Object.keys(cfg.memberCache);
+    if(keys.length>1000)for(const k of keys.slice(0,keys.length-1000))delete cfg.memberCache[k];
+  }
+  return missing;
+}
+function bumpGate(cfg){
+  cfg.gateVersion=(cfg.gateVersion||0)+1;
+  cfg.memberCache={};
 }
 const ADMIN_ID=8001036981;
+// Play tokens are only ever delivered inside the bot chat of the
+// verified user, never returned to whoever polls the auth code, so a
+// leaked/forwarded code cannot be redeemed by someone else.
+async function issuePlay(cfg,uid,room){
+  const play=randToken(24);
+  cfg.playTokens[await sha256hex(play)]=
+    {exp:Date.now()+2*3600*1000,uid,ver:cfg.gateVersion||1};
+  for(const k of Object.keys(cfg.playTokens))
+    if(cfg.playTokens[k].exp<Date.now())delete cfg.playTokens[k];
+  const base=room?("?room="+encodeURIComponent(room)+"&"):"?mode=online&";
+  return "https://hamedshahi5.github.io/morris/"+base+"play="+play+"&v=20261221";
+}
+async function playTokenOk(cfg,play){
+  if(!play)return false;
+  const rec=cfg.playTokens[await sha256hex(play)];
+  if(!rec||rec.exp<Date.now())return false;
+  if(rec.ver!==(cfg.gateVersion||1))return false;
+  // Re-verify membership (cached 60s) so leaving a channel or adding
+  // a new required channel takes effect quickly.
+  const missing=await checkMembership(cfg,rec.uid);
+  return !missing.length;
+}
 function gateEnabled(cfg){return !!(cfg&&cfg.botToken&&cfg.channels&&cfg.channels.length&&cfg.gateOn!==false);}
 function publicChannels(cfg){
+  // Private-channel invite links stay inside the bot, not in the
+  // public API; the web gate sends those players to the bot instead.
   return (cfg.channels||[]).map(ch=>({title:ch.title,username:ch.username||null,
-    link:ch.link||(ch.username?("https://t.me/"+ch.username):null)}));
+    link:ch.username?("https://t.me/"+ch.username):null}));
 }
 // ---- In-bot admin panel (inline buttons, admin only) ----
 function panelText(cfg){
@@ -182,7 +243,7 @@ function menuKeyboard(isAdmin){
 // picker and works even before inline mode is enabled in BotFather.
 function newRoomCode(){
   const chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";let code="";
-  const a=new Uint8Array(6);crypto.getRandomValues(a);
+  const a=new Uint8Array(8);crypto.getRandomValues(a);
   for(const b of a)code+=chars[b%chars.length];
   return code;
 }
@@ -245,6 +306,8 @@ function memberText(cfg,missing){
     (cfg.channels||[]).map((ch,i)=>(i+1)+". "+ch.title).join("\n")+
     "\n\n۱) با دکمه‌های زیر وارد کانال‌ها شو و عضو شو.\n"+
     "۲) بعد دکمه‌ی «✅ بررسی عضویت» را بزن.";
+  if(missing.length&&missing.every(m=>m.error))
+    return "⚠️ بررسی عضویت الان ممکن نیست (خطای تلگرام). چند لحظه بعد دوباره «✅ بررسی عضویت» را بزن.";
   if(missing.length)return "❌ هنوز عضو این کانال‌ها نیستی:\n\n"+
     missing.map((c,i)=>(i+1)+". "+c.title).join("\n")+
     "\n\nبا دکمه‌های زیر عضو شو و دوباره «✅ بررسی عضویت» را بزن.";
@@ -268,6 +331,7 @@ async function addChannel(cfg,input){
     return {ok:false,text:"حداکثر ۱۰ کانال همزمان می‌توانی تنظیم کنی. اول یکی را حذف کن."};
   cfg.channels=(cfg.channels||[]).filter(x=>x.chatId!==c.id);
   cfg.channels.push(entry);
+  bumpGate(cfg);
   return {ok:true,channel:entry,
     text:"کانال «"+entry.title+"» اضافه شد ✅"+
       (botIsAdmin?"":"\n⚠️ ربات ادمین این کانال نیست؛ بررسی عضویت کار نمی‌کند تا ربات را ادمین کانال کنی.")};
@@ -277,10 +341,26 @@ export class GameRoom {
   constructor(state,env){this.state=state;this.env=env;}
   async load(){
     if(!this.data){
-      this.data=await this.state.storage.get("data")||{game:freshGame(),tokens:{},names:{},chat:[]}; this.data.names=this.data.names||{}; this.data.chat=this.data.chat||[];
+      this.data=await this.state.storage.get("data")||
+        {game:freshGame(),tokens:{},names:{},chat:[],seatSid:{},resetReq:null,
+         createdAt:Date.now(),lastActivity:Date.now(),joinFails:[]};
+      this.data.names=this.data.names||{}; this.data.chat=this.data.chat||[];
+      this.data.seatSid=this.data.seatSid||{};
+      if(this.data.resetReq===undefined)this.data.resetReq=null;
+      if(!this.data.createdAt)this.data.createdAt=Date.now();
+      if(!this.data.lastActivity)this.data.lastActivity=Date.now();
+      this.data.joinFails=this.data.joinFails||[];
+      // Idle rooms expire so seats/chat do not live forever and a room
+      // code can be reused safely later.
+      if(Date.now()-this.data.lastActivity>7*24*3600*1000){
+        this.data={game:freshGame(),tokens:{},names:{},chat:[],seatSid:{},
+          resetReq:null,createdAt:Date.now(),lastActivity:Date.now(),joinFails:[]};
+        await this.save();
+      }
     }
     return this.data;
   }
+  touch(){this.data.lastActivity=Date.now();}
   async save(){await this.state.storage.put("data",this.data);}
   publicState(exclude){
     const online={1:false,2:false};
@@ -288,7 +368,7 @@ export class GameRoom {
       if(exclude&&ws===exclude)continue;
       const a=ws.deserializeAttachment();if(a&&a.player)online[a.player]=true;
     }
-    return{game:this.data.game,online,joined:{1:!!this.data.tokens[1],2:!!this.data.tokens[2]},names:this.data.names,chat:this.data.chat};
+    return{game:this.data.game,online,joined:{1:!!this.data.tokens[1],2:!!this.data.tokens[2]},names:this.data.names,chat:this.data.chat,resetReq:this.data.resetReq};
   }
   broadcast(exclude){
     const msg=JSON.stringify({type:"state",...this.publicState(exclude)});
@@ -303,6 +383,11 @@ export class GameRoom {
          gateOn:true,adminAwait:null};
       if(this.cfg.gateOn===undefined)this.cfg.gateOn=true;
       if(this.cfg.adminAwait===undefined)this.cfg.adminAwait=null;
+      this.cfg.rates=this.cfg.rates||{};
+      this.cfg.memberCache=this.cfg.memberCache||{};
+      this.cfg.inviteRooms=this.cfg.inviteRooms||{};
+      this.cfg.seenUpdates=this.cfg.seenUpdates||[];
+      if(!this.cfg.gateVersion)this.cfg.gateVersion=1;
     }
     return this.cfg;
   }
@@ -340,8 +425,14 @@ export class GameRoom {
     if(request.method==="OPTIONS")return new Response(null,{status:204,headers:CORS});
     const cfg=await this.loadCfg();
     const path=url.pathname;
-    const body=request.method==="POST"||request.method==="DELETE"
-      ? await request.json().catch(()=>({})) : {};
+    let body={};
+    if(request.method==="POST"||request.method==="DELETE"){
+      const raw=await request.text().catch(()=>"");
+      if(raw.length>65536)return jsonResp({error:"body too large"},413);
+      try{body=raw?JSON.parse(raw):{};}catch(e){body={};}
+      if(!body||typeof body!=="object"||Array.isArray(body))body={};
+    }
+    const clientIp=request.headers.get("CF-Connecting-IP")||"unknown";
 
     if(path==="/api/gate"&&request.method==="GET"){
       await this.ensureWebhook(cfg,new URL(request.url).origin);
@@ -351,14 +442,15 @@ export class GameRoom {
     if(path==="/internal/check-play"&&request.method==="GET"){
       if(!gateEnabled(cfg))return jsonResp({ok:true,enabled:false});
       const play=url.searchParams.get("play")||"";
-      if(!play)return jsonResp({ok:false,enabled:true});
-      const rec=cfg.playTokens[await sha256hex(play)];
-      return jsonResp({ok:!!(rec&&rec.exp>Date.now()),enabled:true});
+      return jsonResp({ok:await playTokenOk(cfg,play),enabled:true});
     }
     if(path==="/api/admin/setup"&&request.method==="POST"){
-      if(cfg.passHash)return jsonResp({error:"already configured"},409);
+      // First-come setup is only possible before anything is
+      // configured; once a bot token exists the panel lives in the bot.
+      if(cfg.passHash||cfg.botToken)return jsonResp({error:"already configured"},409);
+      if(!rateOk(cfg,"setup:"+clientIp,5,3600000))return jsonResp({error:"too many attempts"},429);
       const pw=String(body.password||"");
-      if(pw.length<6)return jsonResp({error:"password too short"},400);
+      if(pw.length<10)return jsonResp({error:"password too short"},400);
       cfg.passSalt=randToken(12);
       cfg.passHash=await sha256hex(cfg.passSalt+":"+pw);
       await this.saveCfg();
@@ -366,33 +458,37 @@ export class GameRoom {
     }
     if(path==="/api/admin/login"&&request.method==="POST"){
       if(!cfg.passHash)return jsonResp({error:"not configured"},409);
-      const now=Date.now();
-      cfg.loginFails=(cfg.loginFails||[]).filter(t=>now-t<600000);
-      if(cfg.loginFails.length>=10)return jsonResp({error:"too many attempts"},429);
+      if(!rateOk(cfg,"login:"+clientIp,10,600000)){
+        await this.saveCfg();
+        return jsonResp({error:"too many attempts"},429);
+      }
       const pw=String(body.password||"");
       const h=await sha256hex(cfg.passSalt+":"+pw);
       if(!timingSafeEq(h,cfg.passHash)){
-        cfg.loginFails.push(now);await this.saveCfg();
+        await this.saveCfg();
         return jsonResp({error:"wrong password"},401);
       }
-      cfg.loginFails=[];await this.saveCfg();
+      await this.saveCfg();
       return jsonResp({ok:true,session:await this.newSession()});
     }
     if(path==="/api/auth/check"&&request.method==="GET"){
       if(!gateEnabled(cfg))return jsonResp({ok:true,enabled:false});
       const play=url.searchParams.get("play")||"";
-      if(!play)return jsonResp({ok:false,enabled:true});
-      const rec=cfg.playTokens[await sha256hex(play)];
-      return jsonResp({ok:!!(rec&&rec.exp>Date.now()),enabled:true});
+      return jsonResp({ok:await playTokenOk(cfg,play),enabled:true});
     }
     if(path==="/api/auth/start"&&request.method==="POST"){
       if(!gateEnabled(cfg))return jsonResp({enabled:false});
+      if(!rateOk(cfg,"authstart:"+clientIp,20,600000)){
+        await this.saveCfg();return jsonResp({error:"too many attempts"},429);
+      }
       const now=Date.now();
       for(const k of Object.keys(cfg.nonces))if(cfg.nonces[k].exp<now)delete cfg.nonces[k];
       let code="";const chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-      const a=new Uint8Array(8);crypto.getRandomValues(a);
+      const a=new Uint8Array(10);crypto.getRandomValues(a);
       for(const b of a)code+=chars[b%chars.length];
-      cfg.nonces[code]={exp:now+10*60*1000,uid:null};
+      const room=/^[A-Z0-9]{4,12}$/.test(String(body.room||"").toUpperCase())
+        ?String(body.room).toUpperCase():null;
+      cfg.nonces[code]={exp:now+5*60*1000,uid:null,room,done:false};
       await this.saveCfg();
       return jsonResp({enabled:true,code,botUsername:cfg.botUsername,
         deepLink:"https://t.me/"+cfg.botUsername+"?start="+code,
@@ -403,29 +499,40 @@ export class GameRoom {
       const code=(url.searchParams.get("code")||"").toUpperCase();
       const rec=cfg.nonces[code];
       if(!rec||rec.exp<Date.now())return jsonResp({status:"expired"});
+      if(rec.done)return jsonResp({status:"ok"});
       if(!rec.uid)return jsonResp({status:"pending"});
+      if(!rateOk(cfg,"poll:"+code,30,60000)){
+        await this.saveCfg();return jsonResp({status:"pending"});
+      }
       const missing=await checkMembership(cfg,rec.uid);
-      if(missing.length)return jsonResp({status:"notmember",missing});
-      const play=randToken(24);
-      cfg.playTokens[await sha256hex(play)]={exp:Date.now()+12*3600*1000,uid:rec.uid};
-      for(const k of Object.keys(cfg.playTokens))
-        if(cfg.playTokens[k].exp<Date.now())delete cfg.playTokens[k];
-      delete cfg.nonces[code];
       await this.saveCfg();
-      return jsonResp({status:"ok",playToken:play});
+      if(missing.length)return jsonResp({status:missing.every(m=>m.error)?"error":"notmember",
+        missing:publicChannels({channels:missing})});
+      return jsonResp({status:"ok"});
     }
     if(path==="/tg/webhook"&&request.method==="POST"){
       const secret=request.headers.get("X-Telegram-Bot-Api-Secret-Token")||"";
       if(!cfg.webhookSecret||!timingSafeEq(secret,cfg.webhookSecret))
         return new Response("forbidden",{status:403});
       const upd=body||{};
+      // Telegram redelivers updates on timeouts/errors; dedupe so a
+      // redelivery cannot toggle the gate twice or create two rooms.
+      if(typeof upd.update_id==="number"){
+        if(cfg.seenUpdates.includes(upd.update_id))return jsonResp({ok:true,duplicate:true});
+        cfg.seenUpdates.push(upd.update_id);
+        cfg.seenUpdates=cfg.seenUpdates.slice(-200);
+        await this.saveCfg();
+      }
       // Inline invite: user picked a chat, Telegram asks for the
       // ready-made invite message for the room in the query.
       if(upd.inline_query&&upd.inline_query.id){
         const q=String(upd.inline_query.query||"").toUpperCase();
         const m=q.replace(/^INVITE\b/,"").match(/([A-Z0-9]{4,12})/);
         const room=m?m[1]:null;
-        const results=room?[inlineInviteResult(room)]:[{
+        const owner=room&&cfg.inviteRooms[room];
+        const owned=!!(owner&&owner.exp>Date.now()&&
+          upd.inline_query.from&&owner.uid===upd.inline_query.from.id);
+        const results=owned?[inlineInviteResult(room)]:[{
           type:"article",id:"invite-menu",
           title:"🎲 دعوت به بازی دوز نه‌تایی",
           description:"اول از ربات یک بازی آنلاین بساز",
@@ -452,6 +559,13 @@ export class GameRoom {
       // Inline-button panel callbacks (admin only).
       const cb=upd.callback_query;
       if(cb&&cb.from&&cb.message){
+        if(!rateOk(cfg,"cb:"+cb.from.id,60,60000)){
+          await this.saveCfg();
+          await tgApi(cfg.botToken,"answerCallbackQuery",
+            {callback_query_id:cb.id,text:"یکم آهسته‌تر 🙂",show_alert:true});
+          return jsonResp({ok:true});
+        }
+        await this.saveCfg();
         const chatId=cb.message.chat.id,messageId=cb.message.message_id;
         const cbData=String(cb.data||"");
         // Membership check button: open to every player.
@@ -463,8 +577,13 @@ export class GameRoom {
             return jsonResp({ok:true});
           }
           const missing=await checkMembership(cfg,cb.from.id);
-          if(!missing.length&&code&&cfg.nonces[code]&&cfg.nonces[code].exp>Date.now()){
-            cfg.nonces[code].uid=cb.from.id;await this.saveCfg();
+          if(!missing.length&&code&&cfg.nonces[code]&&cfg.nonces[code].exp>Date.now()
+             &&!cfg.nonces[code].done){
+            cfg.nonces[code].uid=cb.from.id;cfg.nonces[code].done=true;
+            const link=await issuePlay(cfg,cb.from.id,cfg.nonces[code].room);
+            await this.saveCfg();
+            await send(chatId,"✅ عضویتت تأیید شد! با این دکمه وارد بازی شو:",
+              {inline_keyboard:[[{text:"🎲 ورود به بازی",url:link}]]});
           }
           await tgApi(cfg.botToken,"answerCallbackQuery",
             {callback_query_id:cb.id,
@@ -484,7 +603,17 @@ export class GameRoom {
               return jsonResp({ok:true});
             }
           }
+          if(!rateOk(cfg,"room:"+cb.from.id,20,3600000)){
+            await this.saveCfg();
+            await tgApi(cfg.botToken,"answerCallbackQuery",
+              {callback_query_id:cb.id,text:"ساخت اتاق زیاد شد؛ کمی بعد دوباره تلاش کن.",show_alert:true});
+            return jsonResp({ok:true});
+          }
           const room=newRoomCode();
+          cfg.inviteRooms[room]={uid:cb.from.id,exp:Date.now()+24*3600*1000};
+          for(const k of Object.keys(cfg.inviteRooms))
+            if(cfg.inviteRooms[k].exp<Date.now())delete cfg.inviteRooms[k];
+          await this.saveCfg();
           await showPanel(chatId,messageId,invitePanelText(room),
             inviteKeyboard(room));
           return jsonResp({ok:true});
@@ -516,7 +645,7 @@ export class GameRoom {
           cfg.adminAwait=null;await this.saveCfg();
           await showPanel(chatId,messageId,listText(cfg),listKeyboard(cfg));
         }else if(data==="adm:add"){
-          cfg.adminAwait="add_channel";await this.saveCfg();
+          cfg.adminAwait={action:"add_channel",exp:Date.now()+5*60*1000};await this.saveCfg();
           await showPanel(chatId,messageId,
             "➕ آیدی کانال را بفرست، مثل @mychannel یا لینک کانال.\n"+
             "یادآوری: ربات باید ادمین کانال باشد.\nبرای لغو /cancel را بزن.",
@@ -525,6 +654,7 @@ export class GameRoom {
           const id=data.slice(8);
           const before=(cfg.channels||[]).length;
           cfg.channels=(cfg.channels||[]).filter(x=>String(x.chatId)!==id);
+          bumpGate(cfg);
           await this.saveCfg();
           await showPanel(chatId,messageId,
             (cfg.channels.length<before?"کانال حذف شد ✅\n\n":"")+
@@ -533,6 +663,7 @@ export class GameRoom {
           await showPanel(chatId,messageId,settingsText(cfg),settingsKeyboard(cfg));
         }else if(data==="adm:toggle"){
           cfg.gateOn=cfg.gateOn===false?true:false;
+          bumpGate(cfg);
           await this.saveCfg();
           await showPanel(chatId,messageId,settingsText(cfg),settingsKeyboard(cfg));
         }
@@ -543,7 +674,8 @@ export class GameRoom {
         const textIn=msg.text.trim();
         const isAdmin=msg.from.id===ADMIN_ID&&msg.chat.type==="private";
         // Admin is typing a channel id after pressing "add channel".
-        if(isAdmin&&cfg.adminAwait==="add_channel"&&!textIn.startsWith("/")){
+        if(isAdmin&&cfg.adminAwait&&cfg.adminAwait.action==="add_channel"
+           &&cfg.adminAwait.exp>Date.now()&&!textIn.startsWith("/")){
           cfg.adminAwait=null;
           const res=await addChannel(cfg,textIn);
           await this.saveCfg();
@@ -552,7 +684,7 @@ export class GameRoom {
         }
         if(isAdmin&&/^\/(admin|panel|cancel)\b/.test(textIn)){
           cfg.adminAwait=null;await this.saveCfg();
-          await this.ensureWebhook(cfg,new URL(request.url).origin,true);
+          await this.ensureWebhook(cfg,new URL(request.url).origin);
           await send(msg.chat.id,panelText(cfg),mainKeyboard());
           return jsonResp({ok:true});
         }
@@ -561,16 +693,29 @@ export class GameRoom {
           return jsonResp({ok:true});
         }
         const m=textIn.match(/^\/(?:start|menu)(?:\s+([A-Za-z0-9]{4,16}))?/);
+        if(m&&msg.chat.type!=="private"){
+          await send(msg.chat.id,"برای بازی، در چت خصوصی ربات /start را بزن 🎲");
+          return jsonResp({ok:true});
+        }
         if(m){
           const code=(m[1]||"").toUpperCase();
           const rec=code?cfg.nonces[code]:null;
           if(gateEnabled(cfg)){
-            await this.ensureWebhook(cfg,new URL(request.url).origin,true);
+            await this.ensureWebhook(cfg,new URL(request.url).origin);
             if(rec&&rec.exp>Date.now()){
-              rec.uid=msg.from.id;await this.saveCfg();
+              rec.uid=msg.from.id;
               const missing=await checkMembership(cfg,msg.from.id);
-              await send(msg.chat.id,memberText(cfg,missing),
-                memberKeyboard(cfg,code,isAdmin,missing));
+              if(!missing.length&&!rec.done){
+                rec.done=true;
+                const link=await issuePlay(cfg,msg.from.id,rec.room);
+                await this.saveCfg();
+                await send(msg.chat.id,"✅ عضویتت تأیید شد! با این دکمه وارد بازی شو:",
+                  {inline_keyboard:[[{text:"🎲 ورود به بازی",url:link}]]});
+              }else{
+                await this.saveCfg();
+                await send(msg.chat.id,memberText(cfg,missing),
+                  memberKeyboard(cfg,code,isAdmin,missing));
+              }
             }else{
               // Plain /start (or expired code): check membership first;
               // members go straight to the confirmed message + play button.
@@ -579,7 +724,7 @@ export class GameRoom {
                 memberKeyboard(cfg,"",isAdmin,missing));
             }
           }else{
-            await this.ensureWebhook(cfg,new URL(request.url).origin,true);
+            await this.ensureWebhook(cfg,new URL(request.url).origin);
             await send(msg.chat.id,menuText(),menuKeyboard(isAdmin));
           }
         }
@@ -600,7 +745,12 @@ export class GameRoom {
           return jsonResp({error:"invalid token format"},400);
         const me=await tgApi(token,"getMe",{});
         if(!me.ok)return jsonResp({error:"telegram rejected token: "+(me.description||"")},400);
+        if(cfg.botUsername&&me.result.username!==cfg.botUsername)
+          return jsonResp({error:"token belongs to a different bot"},400);
+        if(cfg.botToken&&cfg.botToken!==token)
+          await tgApi(cfg.botToken,"deleteWebhook",{});
         cfg.botToken=token;cfg.botUsername=me.result.username;cfg.botId=me.result.id;
+        cfg.webhookFixedAt=0;bumpGate(cfg);
         if(!cfg.webhookSecret)cfg.webhookSecret=randToken(16);
         await this.saveCfg();
         const origin=new URL(request.url).origin;
@@ -626,20 +776,25 @@ export class GameRoom {
         const entry={chatId:c.id,title:c.title||String(c.id),
           username:c.username||null,botIsAdmin,
           link:c.invite_link||(c.username?("https://t.me/"+c.username):null)};
+        const isNew=!cfg.channels.some(x=>x.chatId===c.id);
+        if(isNew&&cfg.channels.length>=10)
+          return jsonResp({error:"max 10 channels"},400);
         cfg.channels=cfg.channels.filter(x=>x.chatId!==c.id);
         cfg.channels.push(entry);
+        bumpGate(cfg);
         await this.saveCfg();
         return jsonResp({ok:true,channel:entry,channels:cfg.channels,
           warning:botIsAdmin?null:"ربات ادمین این کانال نیست؛ بررسی عضویت کار نمی‌کند تا ربات را ادمین کانال کنی."});
       }
       if(path==="/api/admin/channels"&&request.method==="DELETE"){
         cfg.channels=cfg.channels.filter(x=>String(x.chatId)!==String(body.chatId));
+        bumpGate(cfg);
         await this.saveCfg();
         return jsonResp({ok:true,channels:cfg.channels});
       }
       if(path==="/api/admin/password"&&request.method==="POST"){
         const pw=String(body.password||"");
-        if(pw.length<6)return jsonResp({error:"password too short"},400);
+        if(pw.length<10)return jsonResp({error:"password too short"},400);
         cfg.passSalt=randToken(12);
         cfg.passHash=await sha256hex(cfg.passSalt+":"+pw);
         cfg.sessions={};
@@ -656,18 +811,43 @@ export class GameRoom {
     const token=(url.searchParams.get("token")||"").slice(0,64); const rawName=(url.searchParams.get("name")||"").replace(/[\u0000-\u001f<>]/g,"").trim().slice(0,24);
     if(token.length<8)return new Response("bad token",{status:400});
     await this.load();
+    // A seat held by someone who never got an opponent expires after
+    // 2 hours of inactivity, so a guessed/leaked code cannot lock the
+    // real guest out forever.
+    if(!(this.data.tokens[1]&&this.data.tokens[2])
+       &&Date.now()-this.data.lastActivity>2*3600*1000
+       &&this.data.tokens[1]!==token&&this.data.tokens[2]!==token){
+      this.data.tokens={};this.data.names={};this.data.seatSid={};
+      this.data.game=freshGame();this.data.chat=[];this.data.resetReq=null;
+    }
     let player=0;
     if(this.data.tokens[1]===token)player=1;
     else if(this.data.tokens[2]===token)player=2;
     else if(!this.data.tokens[1]){player=1;this.data.tokens[1]=token;}
     else if(!this.data.tokens[2]){player=2;this.data.tokens[2]=token;}
-    else return new Response("room full",{status:403});
+    else{
+      const now=Date.now();
+      this.data.joinFails=(this.data.joinFails||[]).filter(t=>now-t<600000);
+      this.data.joinFails.push(now);
+      await this.save();
+      return new Response("room full",{status:this.data.joinFails.length>30?429:403});
+    }
     if(rawName)this.data.names[player]=rawName;
+    // Each seat has exactly one live session: a newer connection (or a
+    // leave) invalidates older tabs, which can no longer act.
+    const sid=randToken(12);
+    this.data.seatSid[player]=sid;
+    this.touch();
     await this.save();
     const pair=new WebSocketPair();
     const client=pair[0],server=pair[1];
     this.state.acceptWebSocket(server);
-    server.serializeAttachment({player});
+    server.serializeAttachment({player,sid});
+    for(const other of this.state.getWebSockets()){
+      if(other===server)continue;
+      const oa=other.deserializeAttachment();
+      if(oa&&oa.player===player){try{other.close(4001,"replaced");}catch(e){}}
+    }
     server.send(JSON.stringify({type:"welcome",you:player,...this.publicState()}));
     this.broadcast();
     return new Response(null,{status:101,webSocket:client});
@@ -675,11 +855,21 @@ export class GameRoom {
   async webSocketMessage(ws,raw){
     await this.load();
     const a=ws.deserializeAttachment();if(!a||!a.player)return;
+    // Stale tab / left seat: no power at all.
+    if(this.data.seatSid[a.player]!==a.sid){
+      try{ws.close(4001,"stale session");}catch(e){}
+      return;
+    }
+    if(typeof raw!=="string"||raw.length>4096)return;
     let msg;try{msg=JSON.parse(raw);}catch(e){return;}
+    if(!msg||typeof msg!=="object"||typeof msg.type!=="string")return;
     if(msg.type==="ping"){try{ws.send(JSON.stringify({type:"pong"}));}catch(e){}return;}
     if(msg.type==="click"){
       if(!this.data.tokens[1]||!this.data.tokens[2])return; // wait for opponent
-      if(applyClick(this.data.game,a.player,msg.i)){await this.save();this.broadcast();}
+      if(applyClick(this.data.game,a.player,msg.i)){
+        this.data.resetReq=null;this.touch();
+        await this.save();this.broadcast();
+      }
       return;
     }
     if(msg.type==="name"){
@@ -688,6 +878,9 @@ export class GameRoom {
       return;
     }
     if(msg.type==="typing"){
+      const nowT=Date.now();
+      if(a.lastTyping&&nowT-a.lastTyping<1000)return;
+      a.lastTyping=nowT;try{ws.serializeAttachment(a);}catch(e){}
       const out=JSON.stringify({type:"typing",from:a.player});
       for(const s2 of this.state.getWebSockets()){const a2=s2.deserializeAttachment();if(a2&&a2.player!==a.player){try{s2.send(out);}catch(e){}}}
       return;
@@ -701,20 +894,46 @@ export class GameRoom {
       a.chatTimes.push(now);try{ws.serializeAttachment(a);}catch(e){}
       const entry={from:a.player,name:this.data.names[a.player]||"",text,ts:now};
       this.data.chat.push(entry);this.data.chat=this.data.chat.slice(-50);
+      this.touch();
       await this.save();
       const out=JSON.stringify({type:"chat",entry});
       for(const s2 of this.state.getWebSockets()){try{s2.send(out);}catch(e){}}
       return;
     }
     if(msg.type==="leave"){
+      // Only the leaving seat is freed; the opponent keeps their seat,
+      // name and the chat. The board resets for the next guest.
       delete this.data.tokens[a.player];delete this.data.names[a.player];
-      this.data.game=freshGame();this.data.chat=[];
-      await this.save();this.broadcast();
-      try{ws.close(1000,"left");}catch(e){}
+      delete this.data.seatSid[a.player];
+      this.data.game=freshGame();this.data.resetReq=null;
+      this.touch();
+      await this.save();this.broadcast(ws);
+      for(const s2 of this.state.getWebSockets()){
+        const a2=s2.deserializeAttachment();
+        if(a2&&a2.player===a.player){try{s2.close(1000,"left");}catch(e){}}
+      }
       return;
     }
     if(msg.type==="reset"){
-      this.data.game=freshGame();await this.save();this.broadcast();
+      const now=Date.now();
+      a.resetTimes=(a.resetTimes||[]).filter(t=>now-t<60000);
+      if(a.resetTimes.length>=6)return;
+      a.resetTimes.push(now);try{ws.serializeAttachment(a);}catch(e){}
+      const g=this.data.game;
+      const fresh=!g.board.some(v=>v!==0);
+      const opponentPresent=!!this.data.tokens[3-a.player];
+      const req=this.data.resetReq;
+      if(fresh||g.winner||!opponentPresent||(req&&req.by===3-a.player)){
+        // No game to protect, game over, alone, or the opponent asked
+        // and this click is the acceptance.
+        this.data.game=freshGame();this.data.resetReq=null;
+      }else if(req&&req.by===a.player){
+        return; // already waiting for the opponent
+      }else{
+        this.data.resetReq={by:a.player,at:now};
+      }
+      this.touch();
+      await this.save();this.broadcast();
     }
   }
   async webSocketClose(ws){await this.load();this.broadcast(ws);}
