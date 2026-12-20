@@ -156,6 +156,12 @@ function settingsKeyboard(cfg){
 // ---- Membership gate message (join buttons + check button) ----
 function channelLink(ch){return ch.link||(ch.username?("https://t.me/"+ch.username):null);}
 function memberKeyboard(cfg,code,isAdmin,onlyMissing){
+  // Already a member of every channel: go straight to the game.
+  if(Array.isArray(onlyMissing)&&!onlyMissing.length){
+    const rows=[[{text:"🎲 ورود به بازی",url:"https://hamedshahi5.github.io/morris/"}]];
+    if(isAdmin)rows.push([{text:"⚙️ پنل مدیریت",callback_data:"adm:home"}]);
+    return {inline_keyboard:rows};
+  }
   const rows=[];
   const list=onlyMissing&&onlyMissing.length
     ? cfg.channels.filter(ch=>onlyMissing.some(m=>String(m.chatId)===String(ch.chatId)))
@@ -449,9 +455,11 @@ export class GameRoom {
               await send(msg.chat.id,memberText(cfg,missing),
                 memberKeyboard(cfg,code,isAdmin,missing));
             }else{
-              // Plain /start (or expired code): show join + check buttons.
-              await send(msg.chat.id,memberText(cfg,null),
-                memberKeyboard(cfg,"",isAdmin,null));
+              // Plain /start (or expired code): check membership first;
+              // members go straight to the confirmed message + play button.
+              const missing=await checkMembership(cfg,msg.from.id);
+              await send(msg.chat.id,memberText(cfg,missing),
+                memberKeyboard(cfg,"",isAdmin,missing));
             }
           }else if(isAdmin){
             await this.ensureWebhook(cfg,new URL(request.url).origin,true);
