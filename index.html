@@ -63,6 +63,20 @@ body.onlineStarted #resetBtn{bottom:calc(86px + var(--kb));transition:bottom .18
 .danmaku b{opacity:.75;font-size:12px;margin-inline-end:6px}
 @keyframes danmakuFly{0%{transform:translateX(0);opacity:0}6%{opacity:1}88%{opacity:1}100%{transform:translateX(calc(-100vw - 100%));opacity:0}}
 @media (prefers-reduced-motion:reduce){.danmaku{animation-duration:0.01s}}
+
+.modalBox{display:none;position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:45;align-items:center;justify-content:center;padding:16px;overflow-y:auto}
+.modalCard{background:var(--panel);border:1px solid var(--gold);border-radius:18px;max-width:440px;width:100%;padding:22px;line-height:1.8;max-height:92dvh;overflow-y:auto}
+.modalCard h2{color:var(--gold);margin-top:0;text-align:center}
+.modalCard input{width:100%;padding:12px;border-radius:12px;border:1px solid #3a3524;background:#0f0f12;color:var(--text);font:inherit;margin:6px 0}
+.modalCard .goldBtn{width:100%;padding:13px;border-radius:12px;background:var(--gold);border:0;font-weight:800;cursor:pointer;margin-top:8px;color:#171204}
+.modalCard .ghostBtn{width:100%;padding:11px;border-radius:12px;background:transparent;border:1px solid #3a3524;color:var(--muted);cursor:pointer;margin-top:8px}
+.chanRow{display:flex;align-items:center;gap:8px;background:#0f0f12;border:1px solid #3a3524;border-radius:12px;padding:10px 12px;margin:6px 0}
+.chanRow a{color:var(--gold2);text-decoration:none;font-weight:700}
+.chanRow .grow{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chanRow .del{background:#3a1d1d;border:1px solid #7a3a3a;color:#ffb3ab;border-radius:999px;padding:6px 12px;cursor:pointer}
+.guide{color:var(--muted);font-size:14px;background:#0f0f12;border:1px dashed #3a3524;border-radius:12px;padding:10px 14px;margin:10px 0}
+.guide b{color:var(--gold2)}
+#adminMsg,#gateMsg{text-align:center;min-height:24px;color:var(--gold2)}
 .soundBtn{position:fixed;top:14px;inset-inline-end:82px;width:56px;height:56px;border-radius:50%;background:linear-gradient(145deg,#f3d27a,#d4af37 55%,#a97f1f);border:2px solid #f3d27a;box-shadow:0 4px 16px rgba(212,175,55,.45);cursor:pointer;z-index:20;display:flex;align-items:center;justify-content:center;padding:0}</style>
 </head>
 <body>
@@ -73,6 +87,7 @@ body.onlineStarted #resetBtn{bottom:calc(86px + var(--kb));transition:bottom .18
   <button id="mode2P"></button>
   <button id="modeOnline"></button>
   <button id="langBtn">English</button>
+  <button id="adminBtn">⚙️ پنل مدیریت</button>
   <button id="resetBtn"></button>
 </div>
 <div id="invite" style="display:none;background:var(--panel);border:1px solid #3a3524;border-radius:14px;padding:12px 18px;max-width:560px;width:100%;margin-bottom:14px;text-align:center"></div>
@@ -95,6 +110,38 @@ body.onlineStarted #resetBtn{bottom:calc(86px + var(--kb));transition:bottom .18
 <input id="nameInput" maxlength="24" placeholder="نام تو" style="width:100%;padding:13px;border-radius:12px;border:1px solid #3a3524;background:#0f0f12;color:var(--text);font:inherit;text-align:center">
 <button id="nameOk" style="width:100%;margin-top:12px;padding:13px;border-radius:12px;background:var(--gold);border:0;font-weight:800;cursor:pointer">شروع بازی</button>
 <button id="nameCancel" style="width:100%;margin-top:8px;padding:11px;border-radius:12px;background:transparent;border:1px solid #3a3524;color:var(--muted);cursor:pointer">بازگشت</button>
+</div></div>
+
+<div id="gateModal" class="modalBox"><div class="modalCard">
+<h2 id="gateTitle">عضویت کانال لازم است</h2>
+<div id="gateText" style="text-align:center;color:var(--muted)"></div>
+<div id="gateChannels"></div>
+<div id="gateMsg"></div>
+<button id="gateBotBtn" class="goldBtn">بررسی عضویت با ربات تلگرام</button>
+<button id="gateCancel" class="ghostBtn">بازگشت</button>
+</div></div>
+<div id="adminModal" class="modalBox"><div class="modalCard">
+<h2>پنل مدیریت</h2>
+<div id="adminAuth">
+<div class="guide" id="adminAuthGuide"></div>
+<input id="adminPass" type="password" placeholder="رمز پنل مدیریت" autocomplete="current-password">
+<button id="adminLoginBtn" class="goldBtn">ورود</button>
+</div>
+<div id="adminPanel" style="display:none">
+<div class="guide">
+<b>راه‌اندازی:</b> ۱) در تلگرام با BotFather یک ربات بساز. ۲) توکن ربات را فقط همین‌جا وارد کن (در چت نفرست). ۳) ربات را <b>ادمین همه‌ی کانال‌ها</b> کن؛ بدون ادمین بودن، بررسی عضویت کار نمی‌کند. ۴) کانال‌ها را با آیدی مثل <span dir="ltr">@channel</span> اضافه کن. وقتی حداقل یک کانال ثبت شود، عضویت برای بازی آنلاین اجباری می‌شود.
+</div>
+<div id="adminBotInfo"></div>
+<input id="adminToken" placeholder="توکن ربات تلگرام" dir="ltr" autocomplete="off">
+<button id="adminTokenBtn" class="goldBtn">ذخیره توکن ربات</button>
+<input id="adminChannel" placeholder="آیدی کانال، مثل @mychannel" dir="ltr" autocomplete="off">
+<button id="adminChannelBtn" class="goldBtn">افزودن کانال</button>
+<div id="adminChannels"></div>
+<input id="adminNewPass" type="password" placeholder="رمز تازه پنل (اختیاری)" autocomplete="new-password">
+<button id="adminPassBtn" class="ghostBtn">تغییر رمز پنل</button>
+</div>
+<div id="adminMsg"></div>
+<button id="adminClose" class="ghostBtn">بستن</button>
 </div></div>
 <button class="soundBtn" id="soundBtn" aria-label="صدا"></button>
 <footer id="foot"></footer>
@@ -271,6 +318,7 @@ function render(){
   document.getElementById("title").textContent=t.title;document.getElementById("subtitle").textContent=t.sub;modeAI.textContent=t.ai;mode2P.textContent=t.two;modeOnline.textContent=t.online;
   resetBtn.textContent=t.reset;langBtn.textContent=lang==="fa"?"English":"فارسی";foot.textContent=t.foot;
   document.getElementById("leaveBtn").textContent=t.leave;
+  document.getElementById("adminBtn").textContent=gateTexts().admin;
   document.getElementById("chatInput").placeholder=t.chatPh;
   document.getElementById("chatSend").textContent=t.send;
   document.getElementById("newMsgBtn").textContent=t.newMsg;
@@ -317,7 +365,7 @@ function connectOnline(){
   if(!online||!onlineRoom||!onlineToken)return;
   if(ws){const old=ws;ws=null;old.onclose=null;old.onerror=null;old.onmessage=null;try{old.close();}catch(e){}}
   if(reconnectTimer){clearTimeout(reconnectTimer);reconnectTimer=null;}
-  ws=new WebSocket(ONLINE_WS+"?room="+encodeURIComponent(onlineRoom)+"&token="+encodeURIComponent(onlineToken)+"&name="+encodeURIComponent(myName));
+  ws=new WebSocket(ONLINE_WS+"?room="+encodeURIComponent(onlineRoom)+"&token="+encodeURIComponent(onlineToken)+"&name="+encodeURIComponent(myName)+"&play="+encodeURIComponent(storeGet("morris-play-token")||""));
   const sock=ws;
   ws.onopen=()=>{ if(sock!==ws)return;
     lastSeen=Date.now();
@@ -500,7 +548,7 @@ document.getElementById("nameModal").onclick=e=>{if(e.target.id==="nameModal")ca
 document.getElementById("nameInput").addEventListener("keydown",e=>{if(e.key==="Enter")document.getElementById("nameOk").click();});
 modeAI.onclick=()=>{leaveOnline();vsAI=true;history.replaceState(null,"",location.pathname);reset();};
 mode2P.onclick=()=>{leaveOnline();vsAI=false;history.replaceState(null,"",location.pathname);reset();};
-modeOnline.onclick=()=>askNameThen(null);
+modeOnline.onclick=()=>gateThenName(null);
 resetBtn.onclick=()=>{if(online){if(ws&&ws.readyState===1)ws.send(JSON.stringify({type:"reset"}));}else reset();};
 langBtn.onclick=()=>{lang=lang==="fa"?"en":"fa";render();renderInvite();renderTyping();};
 renderSoundBtn();
@@ -514,9 +562,211 @@ window.addEventListener("online",()=>{
   if(!online||connFailed)return;
   if(!ws||ws.readyState>1){reconnectDelay=1000;connectOnline();}
 });
+
+// ---- Mandatory channel membership gate + admin panel ----
+const ONLINE_API="https://morris-online.o8jmoayb87zsv-hymnje7vqj.workers.dev";
+let gatePollTimer=null, gateRoom=null;
+async function apiFetch(path,opts){
+  opts=opts||{};
+  if(window.AbortController&&!opts.signal){
+    const ctl=new AbortController();opts.signal=ctl.signal;
+    setTimeout(()=>{try{ctl.abort();}catch(e){}},5000);
+  }
+  const r=await fetch(ONLINE_API+path,opts);
+  let data=null; try{data=await r.json();}catch(e){}
+  return {status:r.status,data:data||{}};
+}
+function gateTexts(){
+  return lang==="fa"
+    ?{title:"عضویت کانال لازم است",text:"برای بازی آنلاین اول عضو این کانال‌ها شو، بعد دکمه‌ی بررسی را بزن:",
+       join:"عضویت",bot:"بررسی عضویت با ربات تلگرام",back:"بازگشت",
+       waiting:"منتظر تأیید رباتیم… در تلگرام روی Start بزن.",
+       notmember:"هنوز عضو همه‌ی کانال‌ها نیستی؛ عضو شو تا خودکار بررسی شود.",
+       expired:"مهلت بررسی تمام شد؛ دوباره دکمه را بزن.",ok:"✅ عضویت تأیید شد!",
+       admin:"⚙️ پنل مدیریت"}
+    :{title:"Channel membership required",text:"Join these channels first, then tap the check button:",
+       join:"Join",bot:"Verify with Telegram bot",back:"Back",
+       waiting:"Waiting for the bot… tap Start in Telegram.",
+       notmember:"You are not a member of all channels yet; join and it re-checks automatically.",
+       expired:"Verification timed out; tap the button again.",ok:"✅ Membership verified!",
+       admin:"⚙️ Admin panel"};
+}
+async function gateThenName(room){
+  let gate=null;
+  try{gate=(await apiFetch("/api/gate")).data;}catch(e){}
+  if(!gate||!gate.enabled){askNameThen(room);return;}
+  const play=storeGet("morris-play-token")||"";
+  if(play){
+    try{
+      const chk=(await apiFetch("/api/auth/check?play="+encodeURIComponent(play))).data;
+      if(chk&&chk.ok){askNameThen(room);return;}
+    }catch(e){}
+  }
+  gateRoom=room;
+  const t=gateTexts();
+  document.getElementById("gateTitle").textContent=t.title;
+  document.getElementById("gateText").textContent=t.text;
+  document.getElementById("gateBotBtn").textContent=t.bot;
+  document.getElementById("gateCancel").textContent=t.back;
+  document.getElementById("gateMsg").textContent="";
+  const box=document.getElementById("gateChannels");box.innerHTML="";
+  for(const ch of gate.channels||[]){
+    const row=document.createElement("div");row.className="chanRow";
+    const name=document.createElement("span");name.className="grow";
+    name.textContent=ch.title+(ch.username?" (@"+ch.username+")":"");
+    row.appendChild(name);
+    if(ch.link){const a=document.createElement("a");a.href=ch.link;a.target="_blank";
+      a.rel="noopener";a.textContent=t.join;row.appendChild(a);}
+    box.appendChild(row);
+  }
+  document.getElementById("gateModal").style.display="flex";
+}
+function closeGate(){
+  if(gatePollTimer){clearInterval(gatePollTimer);gatePollTimer=null;}
+  document.getElementById("gateModal").style.display="none";
+}
+document.getElementById("gateCancel").onclick=()=>{
+  closeGate();gateRoom=null;
+  if(!online)history.replaceState(null,"",location.pathname);
+};
+document.getElementById("gateBotBtn").onclick=async()=>{
+  const t=gateTexts(),msg=document.getElementById("gateMsg");
+  msg.textContent=t.waiting;
+  let start=null;
+  try{start=(await apiFetch("/api/auth/start",{method:"POST"})).data;}catch(e){}
+  if(!start||!start.code){msg.textContent=t.expired;return;}
+  window.open(start.deepLink,"_blank");
+  if(gatePollTimer)clearInterval(gatePollTimer);
+  let tries=0;
+  gatePollTimer=setInterval(async()=>{
+    tries++;
+    let poll=null;
+    try{poll=(await apiFetch("/api/auth/poll?code="+encodeURIComponent(start.code))).data;}catch(e){}
+    if(!poll)return;
+    if(poll.status==="ok"){
+      clearInterval(gatePollTimer);gatePollTimer=null;
+      storeSet("morris-play-token",poll.playToken);
+      msg.textContent=t.ok;
+      const room=gateRoom;gateRoom=null;
+      setTimeout(()=>{closeGate();askNameThen(room);},600);
+    }else if(poll.status==="notmember"){msg.textContent=t.notmember;}
+    else if(poll.status==="expired"||tries>150){
+      clearInterval(gatePollTimer);gatePollTimer=null;msg.textContent=t.expired;
+    }
+  },2000);
+};
+// Admin panel
+let adminSession="";
+try{adminSession=sessionStorage.getItem("morris-admin-session")||"";}catch(e){}
+function adminMsg(text){document.getElementById("adminMsg").textContent=text||"";}
+async function adminFetch(path,opts){
+  opts=opts||{};opts.headers=Object.assign({"Content-Type":"application/json",
+    "Authorization":"Bearer "+adminSession},opts.headers||{});
+  return apiFetch(path,opts);
+}
+async function renderAdminState(){
+  const r=await adminFetch("/api/admin/state");
+  if(r.status!==200){adminSession="";showAdminAuth();return;}
+  document.getElementById("adminAuth").style.display="none";
+  document.getElementById("adminPanel").style.display="block";
+  const d=r.data;
+  document.getElementById("adminBotInfo").textContent=d.hasToken
+    ?("ربات: @"+d.botUsername+(d.enabled?" — عضویت اجباری فعال است ✅":" — هنوز کانالی ثبت نشده"))
+    :"هنوز توکن ربات ثبت نشده.";
+  const box=document.getElementById("adminChannels");box.innerHTML="";
+  for(const ch of d.channels||[]){
+    const row=document.createElement("div");row.className="chanRow";
+    const name=document.createElement("span");name.className="grow";
+    name.textContent=ch.title+(ch.username?" (@"+ch.username+")":"")+
+      (ch.botIsAdmin?"":" ⚠️ ربات ادمین نیست");
+    row.appendChild(name);
+    const del=document.createElement("button");del.className="del";del.textContent="حذف";
+    del.onclick=async()=>{
+      await adminFetch("/api/admin/channels",{method:"DELETE",
+        body:JSON.stringify({chatId:ch.chatId})});
+      adminMsg("کانال حذف شد.");renderAdminState();
+    };
+    row.appendChild(del);box.appendChild(row);
+  }
+}
+function showAdminAuth(){
+  document.getElementById("adminAuth").style.display="block";
+  document.getElementById("adminPanel").style.display="none";
+}
+async function openAdmin(){
+  adminMsg("");
+  document.getElementById("adminModal").style.display="flex";
+  let gate=null;
+  try{gate=(await apiFetch("/api/gate")).data;}catch(e){}
+  const configured=gate&&gate.configured;
+  document.getElementById("adminAuthGuide").textContent=configured
+    ?"رمز پنل مدیریت را وارد کن."
+    :"راه‌اندازی اولیه: یک رمز برای پنل مدیریت انتخاب کن (حداقل ۶ حرف). این رمز را فقط خودت بدان.";
+  document.getElementById("adminLoginBtn").textContent=configured?"ورود":"ساخت رمز و ورود";
+  document.getElementById("adminLoginBtn").dataset.setup=configured?"":"1";
+  if(adminSession)renderAdminState();else showAdminAuth();
+}
+document.getElementById("adminBtn").onclick=openAdmin;
+document.getElementById("adminClose").onclick=()=>{
+  document.getElementById("adminModal").style.display="none";};
+document.getElementById("adminModal").onclick=e=>{
+  if(e.target.id==="adminModal")e.target.style.display="none";};
+document.getElementById("adminLoginBtn").onclick=async()=>{
+  const pw=document.getElementById("adminPass").value;
+  const setup=document.getElementById("adminLoginBtn").dataset.setup==="1";
+  const r=await apiFetch(setup?"/api/admin/setup":"/api/admin/login",
+    {method:"POST",headers:{"Content-Type":"application/json"},
+     body:JSON.stringify({password:pw})});
+  if(r.status===200&&r.data.session){
+    adminSession=r.data.session;
+    try{sessionStorage.setItem("morris-admin-session",adminSession);}catch(e){}
+    document.getElementById("adminPass").value="";
+    adminMsg("");renderAdminState();
+  }else adminMsg(r.data.error==="wrong password"?"رمز اشتباه است."
+    :r.data.error==="password too short"?"رمز حداقل ۶ حرف باشد."
+    :"خطا: "+(r.data.error||r.status));
+};
+document.getElementById("adminTokenBtn").onclick=async()=>{
+  const token=document.getElementById("adminToken").value.trim();
+  if(!token){adminMsg("توکن را وارد کن.");return;}
+  adminMsg("در حال بررسی توکن…");
+  const r=await adminFetch("/api/admin/token",
+    {method:"POST",body:JSON.stringify({token})});
+  if(r.status===200){
+    document.getElementById("adminToken").value="";
+    adminMsg("ربات @"+r.data.botUsername+" وصل شد."+
+      (r.data.webhook?"":" هشدار وب‌هوک: "+(r.data.webhookError||"")));
+    renderAdminState();
+  }else adminMsg("خطا: "+(r.data.error||r.status));
+};
+document.getElementById("adminChannelBtn").onclick=async()=>{
+  const channel=document.getElementById("adminChannel").value.trim();
+  if(!channel){adminMsg("آیدی کانال را وارد کن.");return;}
+  adminMsg("در حال بررسی کانال…");
+  const r=await adminFetch("/api/admin/channels",
+    {method:"POST",body:JSON.stringify({channel})});
+  if(r.status===200){
+    document.getElementById("adminChannel").value="";
+    adminMsg(r.data.warning||"کانال اضافه شد ✅");
+    renderAdminState();
+  }else adminMsg("خطا: "+(r.data.error||r.status));
+};
+document.getElementById("adminPassBtn").onclick=async()=>{
+  const pw=document.getElementById("adminNewPass").value;
+  if(!pw){adminMsg("رمز تازه را وارد کن.");return;}
+  const r=await adminFetch("/api/admin/password",
+    {method:"POST",body:JSON.stringify({password:pw})});
+  if(r.status===200){
+    adminSession=r.data.session;
+    try{sessionStorage.setItem("morris-admin-session",adminSession);}catch(e){}
+    document.getElementById("adminNewPass").value="";
+    adminMsg("رمز پنل عوض شد ✅");
+  }else adminMsg("خطا: "+(r.data.error||r.status));
+};
+
 reset();
 const startRoom=new URLSearchParams(location.search).get("room");
-if(startRoom&&/^[A-Za-z0-9]{4,12}$/.test(startRoom))askNameThen(startRoom.toUpperCase());
+if(startRoom&&/^[A-Za-z0-9]{4,12}$/.test(startRoom))gateThenName(startRoom.toUpperCase());
 </script>
 <button class="helpBtn" id="helpBtn" aria-label="راهنما"><svg viewBox="5.5 4.5 13 16" width="34" height="42" fill="none" stroke="#1a1608" stroke-width="2.6" stroke-linecap="round"><path d="M9.2 9a2.8 2.8 0 1 1 4.1 2.5c-.9.4-1.3 1-1.3 2.2"/><circle cx="12" cy="17.6" r="1" fill="#1a1608" stroke="none"/></svg></button>
 <div id="helpModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:30;align-items:center;justify-content:center;padding:18px">
