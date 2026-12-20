@@ -2,7 +2,7 @@
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
 <title>دوز نه‌تایی | Nine Men's Morris</title>
 <meta name="description" content="دوز نه‌تایی آنلاین؛ با لینک دعوت با دوستت بازی کن، یا با هوش مصنوعی تمرین کن. Nine Men's Morris online.">
 <meta name="theme-color" content="#0b0b0d">
@@ -15,8 +15,8 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23d4af37' stroke='%23f3d97b' stroke-width='6'/%3E%3Ccircle cx='50' cy='50' r='20' fill='%23111'/%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="og.png">
 <style>
-:root{--bg:#0b0b0d;--panel:#15151a;--gold:#d4af37;--gold2:#f3d97b;--text:#f5efe0;--muted:#aaa294}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(900px 500px at 50% -10%,#2a2410,var(--bg));color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:20px 14px 36px}
+:root{--kb:0px;--bg:#0b0b0d;--panel:#15151a;--gold:#d4af37;--gold2:#f3d97b;--text:#f5efe0;--muted:#aaa294}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(900px 500px at 50% -10%,#2a2410,var(--bg));color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;padding:20px 14px 36px}
 h1{margin:6px 0 2px;font-size:clamp(26px,6vw,40px);color:var(--gold2);letter-spacing:.5px}
 .sub{color:var(--muted);margin-bottom:16px;text-align:center}
 .bar{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:14px}
@@ -41,7 +41,7 @@ footer{color:#6f6a5c;margin-top:22px;font-size:13px;text-align:center}
 .chatMsg.them{align-self:flex-end;background:#26262e;color:var(--text)}
 .chatMsg b{display:block;font-size:11px;opacity:.75}
 #chatRow{display:flex;gap:8px;margin-top:8px}
-#chatInput{flex:1;background:#0f0f12;color:var(--text);border:1px solid #3a3524;border-radius:999px;padding:11px 16px;font:inherit}
+#chatInput{flex:1;font-size:16px;background:#0f0f12;color:var(--text);border:1px solid #3a3524;border-radius:999px;padding:11px 16px;font-family:inherit}
 #typingLine{min-height:20px;color:var(--muted);font-size:13px;padding:2px 6px}
 #newMsgBtn{display:none;width:100%;margin-top:6px;background:var(--gold);color:#111;font-weight:800}
 body.onlineStarted h1,body.onlineStarted .sub,body.onlineStarted .bar,body.onlineStarted footer,body.onlineStarted #invite{display:none!important}
@@ -53,9 +53,9 @@ body.onlineStarted #chatBox{display:block}
 .turnName{color:var(--gold2)!important;font-weight:800}
 #nameModal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:40;align-items:center;justify-content:center;padding:18px}
 
-body.onlineStarted{padding-bottom:96px}
-body.onlineStarted #chatRow{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);width:min(94vw,560px);z-index:22;background:rgba(21,21,26,.92);backdrop-filter:blur(10px);border:1px solid #3a3524;border-radius:999px;padding:6px;margin:0;box-shadow:0 8px 28px rgba(0,0,0,.55)}
-body.onlineStarted #resetBtn{bottom:86px}
+body.onlineStarted{padding-bottom:calc(96px + var(--kb))}
+body.onlineStarted #chatRow{position:fixed;bottom:calc(14px + var(--kb));transition:bottom .18s ease;left:50%;transform:translateX(-50%);width:min(94vw,560px);z-index:22;background:rgba(21,21,26,.92);backdrop-filter:blur(10px);border:1px solid #3a3524;border-radius:999px;padding:6px;margin:0;box-shadow:0 8px 28px rgba(0,0,0,.55)}
+body.onlineStarted #resetBtn{bottom:calc(86px + var(--kb));transition:bottom .18s ease}
 #danmakuLayer{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:24}
 .danmaku{position:absolute;top:18%;left:100%;white-space:nowrap;max-width:86vw;overflow:hidden;text-overflow:ellipsis;padding:9px 16px;border-radius:999px;font-weight:800;box-shadow:0 6px 22px rgba(0,0,0,.5);animation:danmakuFly 6.5s linear forwards}
 .danmaku.me{background:var(--gold);color:#171204}
@@ -449,6 +449,31 @@ document.getElementById("chatInput").addEventListener("input",()=>{
   const now=Date.now();
   if(ws&&ws.readyState===1&&now-lastTyping>1500){lastTyping=now;ws.send(JSON.stringify({type:"typing"}));}
 });
+
+// Keep the fixed chat bar above the on-screen keyboard. On Android Chrome /
+// in-app browsers the keyboard overlays the layout viewport, so a plain
+// bottom:14px bar ends up hidden under it. visualViewport reports the
+// actually-visible area; the difference is the keyboard height.
+function updateKeyboardOffset(){
+  const vv=window.visualViewport;
+  let kb=0;
+  if(vv)kb=Math.max(0,Math.round(window.innerHeight-vv.height-vv.offsetTop));
+  if(kb<40)kb=0; // ignore browser-chrome wobble, only real keyboards
+  document.documentElement.style.setProperty("--kb",kb+"px");
+  document.body.classList.toggle("kbOpen",kb>0);
+}
+if(window.visualViewport){
+  window.visualViewport.addEventListener("resize",updateKeyboardOffset);
+  window.visualViewport.addEventListener("scroll",updateKeyboardOffset);
+}
+window.addEventListener("resize",updateKeyboardOffset);
+window.addEventListener("orientationchange",()=>setTimeout(updateKeyboardOffset,250));
+for(const id of ["chatInput","nameInput"]){
+  const el=document.getElementById(id);
+  el.addEventListener("focus",()=>{updateKeyboardOffset();setTimeout(updateKeyboardOffset,120);setTimeout(updateKeyboardOffset,350);});
+  el.addEventListener("blur",()=>setTimeout(updateKeyboardOffset,120));
+}
+updateKeyboardOffset();
 document.getElementById("leaveBtn").onclick=()=>{
   if(ws&&ws.readyState===1)ws.send(JSON.stringify({type:"leave"}));
   setTimeout(()=>{leaveOnline();vsAI=true;history.replaceState(null,"",location.pathname);chatMsgs=[];renderChat(true);reset();},150);
