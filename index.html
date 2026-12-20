@@ -71,7 +71,7 @@ body.onlineStarted #resetBtn{bottom:calc(86px + var(--kb));transition:bottom .18
 .modalCard .goldBtn{width:100%;padding:13px;border-radius:12px;background:var(--gold);border:0;font-weight:800;cursor:pointer;margin-top:8px;color:#171204}
 .modalCard .ghostBtn{width:100%;padding:11px;border-radius:12px;background:transparent;border:1px solid #3a3524;color:var(--muted);cursor:pointer;margin-top:8px}
 .chanRow{display:flex;align-items:center;gap:8px;background:#0f0f12;border:1px solid #3a3524;border-radius:12px;padding:10px 12px;margin:6px 0}
-.chanRow a{color:var(--gold2);text-decoration:none;font-weight:700}
+.chanRow a{color:#171204;background:var(--gold);text-decoration:none;font-weight:800;border-radius:999px;padding:8px 14px;white-space:nowrap}
 .chanRow .grow{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chanRow .del{background:#3a1d1d;border:1px solid #7a3a3a;color:#ffb3ab;border-radius:999px;padding:6px 12px;cursor:pointer}
 .guide{color:var(--muted);font-size:14px;background:#0f0f12;border:1px dashed #3a3524;border-radius:12px;padding:10px 14px;margin:10px 0}
@@ -117,7 +117,7 @@ body.onlineStarted #resetBtn{bottom:calc(86px + var(--kb));transition:bottom .18
 <div id="gateText" style="text-align:center;color:var(--muted)"></div>
 <div id="gateChannels"></div>
 <div id="gateMsg"></div>
-<button id="gateBotBtn" class="goldBtn">بررسی عضویت با ربات تلگرام</button>
+<button id="gateBotBtn" class="goldBtn">✅ بررسی عضویت</button>
 <button id="gateCancel" class="ghostBtn">بازگشت</button>
 </div></div>
 <div id="adminModal" class="modalBox"><div class="modalCard">
@@ -574,14 +574,14 @@ async function apiFetch(path,opts){
 }
 function gateTexts(){
   return lang==="fa"
-    ?{title:"عضویت کانال لازم است",text:"برای بازی آنلاین اول عضو این کانال‌ها شو، بعد دکمه‌ی بررسی را بزن:",
-       join:"عضویت",bot:"بررسی عضویت با ربات تلگرام",back:"بازگشت",
+    ?{title:"عضویت کانال لازم است",text:"۱) با دکمه‌ی «ورود به کانال» عضو کانال‌ها شو. ۲) بعد دکمه‌ی «بررسی عضویت» را بزن تا ربات تلگرام عضویتت را چک کند:",
+       join:"📢 ورود به کانال",bot:"✅ بررسی عضویت",back:"بازگشت",
        waiting:"منتظر تأیید رباتیم… در تلگرام روی Start بزن.",
        notmember:"هنوز عضو همه‌ی کانال‌ها نیستی؛ عضو شو تا خودکار بررسی شود.",
        expired:"مهلت بررسی تمام شد؛ دوباره دکمه را بزن.",ok:"✅ عضویت تأیید شد!",
        admin:"⚙️ راه‌اندازی ربات"}
-    :{title:"Channel membership required",text:"Join these channels first, then tap the check button:",
-       join:"Join",bot:"Verify with Telegram bot",back:"Back",
+    :{title:"Channel membership required",text:"1) Join the channels with the join buttons. 2) Then tap Verify so the Telegram bot checks your membership:",
+       join:"📢 Join channel",bot:"✅ Verify membership",back:"Back",
        waiting:"Waiting for the bot… tap Start in Telegram.",
        notmember:"You are not a member of all channels yet; join and it re-checks automatically.",
        expired:"Verification timed out; tap the button again.",ok:"✅ Membership verified!",
