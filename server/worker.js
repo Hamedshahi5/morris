@@ -47,6 +47,65 @@ function applyClick(g,player,i){
   return false;
 }
 
+
+// ---- Mandatory Telegram channel membership + admin panel ----
+// Config lives in a dedicated DO instance ("__config__") using this same
+// class. Until the owner sets a password, bot token and at least one
+// channel in the admin panel, the gate is disabled and online play works
+// exactly as before.
+const enc = new TextEncoder();
+async function sha256hex(text){
+  const buf = await crypto.subtle.digest("SHA-256", enc.encode(text));
+  return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,"0")).join("");
+}
+function randToken(n=24){
+  const a=new Uint8Array(n); crypto.getRandomValues(a);
+  return [...a].map(b=>b.toString(16).padStart(2,"0")).join("");
+}
+function timingSafeEq(a,b){
+  if(typeof a!=="string"||typeof b!=="string"||a.length!==b.length)return false;
+  let d=0; for(let i=0;i<a.length;i++)d|=a.charCodeAt(i)^b.charCodeAt(i);
+  return d===0;
+}
+const CORS={"Access-Control-Allow-Origin":"https://hamedshahi5.github.io",
+  "Access-Control-Allow-Methods":"GET,POST,DELETE,OPTIONS",
+  "Access-Control-Allow-Headers":"Content-Type,Authorization"};
+function jsonResp(obj,status=200){return new Response(JSON.stringify(obj),
+  {status,headers:{"Content-Type":"application/json",...CORS}});}
+async function tgApi(token,method,params){
+  const r=await fetch(`https://api.telegram.org/bot${token}/${method}`,{
+    method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify(params||{})});
+  let data=null; try{data=await r.json();}catch(e){}
+  return data||{ok:false,description:"bad telegram response"};
+}
+function normalizeChannelInput(raw){
+  let v=String(raw||"").trim();
+  if(!v)return null;
+  v=v.replace(/^https?:\/\/(t\.me|telegram\.me)\//i,"").replace(/^@/,"").split(/[/?#]/)[0];
+  if(/^-100\d+$/.test(v))return v;
+  if(/^[A-Za-z][A-Za-z0-9_]{3,31}$/.test(v))return "@"+v;
+  return null;
+}
+const MEMBER_OK=new Set(["creator","administrator","member"]);
+async function checkMembership(cfg,uid){
+  const missing=[];
+  for(const ch of cfg.channels){
+    const r=await tgApi(cfg.botToken,"getChatMember",{chat_id:ch.chatId,user_id:uid});
+    const st=r&&r.ok&&r.result?r.result.status:null;
+    const ok=MEMBER_OK.has(st)||(st==="restricted"&&r.result.is_member);
+    if(!ok)missing.push({chatId:ch.chatId,title:ch.title,username:ch.username||null,
+      link:ch.username?("https://t.me/"+ch.username):null,
+      error:r&&!r.ok?(r.description||"check failed"):null});
+  }
+  return missing;
+}
+function gateEnabled(cfg){return !!(cfg&&cfg.botToken&&cfg.channels&&cfg.channels.length);}
+function publicChannels(cfg){
+  return (cfg.channels||[]).map(ch=>({title:ch.title,username:ch.username||null,
+    link:ch.username?("https://t.me/"+ch.username):null}));
+}
+
 export class GameRoom {
   constructor(state,env){this.state=state;this.env=env;}
   async load(){
@@ -68,9 +127,203 @@ export class GameRoom {
     const msg=JSON.stringify({type:"state",...this.publicState(exclude)});
     for(const ws of this.state.getWebSockets()){if(exclude&&ws===exclude)continue;try{ws.send(msg);}catch(e){}}
   }
+
+  async loadCfg(){
+    if(!this.cfg){
+      this.cfg=await this.state.storage.get("cfg")||
+        {passSalt:null,passHash:null,botToken:null,botUsername:null,botId:null,
+         webhookSecret:null,channels:[],sessions:{},nonces:{},playTokens:{},loginFails:[]};
+    }
+    return this.cfg;
+  }
+  async saveCfg(){await this.state.storage.put("cfg",this.cfg);}
+  async adminSession(request){
+    const cfg=await this.loadCfg();
+    const auth=request.headers.get("Authorization")||"";
+    const tok=auth.startsWith("Bearer ")?auth.slice(7):"";
+    if(!tok)return false;
+    const h=await sha256hex(tok);
+    const exp=cfg.sessions[h];
+    return !!(exp&&exp>Date.now());
+  }
+  async newSession(){
+    const cfg=await this.loadCfg();
+    const tok=randToken(24);
+    cfg.sessions[await sha256hex(tok)]=Date.now()+7*24*3600*1000;
+    for(const k of Object.keys(cfg.sessions))if(cfg.sessions[k]<Date.now())delete cfg.sessions[k];
+    await this.saveCfg();
+    return tok;
+  }
+  async handleConfig(request,url){
+    if(request.method==="OPTIONS")return new Response(null,{status:204,headers:CORS});
+    const cfg=await this.loadCfg();
+    const path=url.pathname;
+    const body=request.method==="POST"||request.method==="DELETE"
+      ? await request.json().catch(()=>({})) : {};
+
+    if(path==="/api/gate"&&request.method==="GET"){
+      return jsonResp({enabled:gateEnabled(cfg),configured:!!cfg.passHash,
+        botUsername:cfg.botUsername,channels:publicChannels(cfg)});
+    }
+    if(path==="/internal/check-play"&&request.method==="GET"){
+      if(!gateEnabled(cfg))return jsonResp({ok:true,enabled:false});
+      const play=url.searchParams.get("play")||"";
+      if(!play)return jsonResp({ok:false,enabled:true});
+      const rec=cfg.playTokens[await sha256hex(play)];
+      return jsonResp({ok:!!(rec&&rec.exp>Date.now()),enabled:true});
+    }
+    if(path==="/api/admin/setup"&&request.method==="POST"){
+      if(cfg.passHash)return jsonResp({error:"already configured"},409);
+      const pw=String(body.password||"");
+      if(pw.length<6)return jsonResp({error:"password too short"},400);
+      cfg.passSalt=randToken(12);
+      cfg.passHash=await sha256hex(cfg.passSalt+":"+pw);
+      await this.saveCfg();
+      return jsonResp({ok:true,session:await this.newSession()});
+    }
+    if(path==="/api/admin/login"&&request.method==="POST"){
+      if(!cfg.passHash)return jsonResp({error:"not configured"},409);
+      const now=Date.now();
+      cfg.loginFails=(cfg.loginFails||[]).filter(t=>now-t<600000);
+      if(cfg.loginFails.length>=10)return jsonResp({error:"too many attempts"},429);
+      const pw=String(body.password||"");
+      const h=await sha256hex(cfg.passSalt+":"+pw);
+      if(!timingSafeEq(h,cfg.passHash)){
+        cfg.loginFails.push(now);await this.saveCfg();
+        return jsonResp({error:"wrong password"},401);
+      }
+      cfg.loginFails=[];await this.saveCfg();
+      return jsonResp({ok:true,session:await this.newSession()});
+    }
+    if(path==="/api/auth/check"&&request.method==="GET"){
+      if(!gateEnabled(cfg))return jsonResp({ok:true,enabled:false});
+      const play=url.searchParams.get("play")||"";
+      if(!play)return jsonResp({ok:false,enabled:true});
+      const rec=cfg.playTokens[await sha256hex(play)];
+      return jsonResp({ok:!!(rec&&rec.exp>Date.now()),enabled:true});
+    }
+    if(path==="/api/auth/start"&&request.method==="POST"){
+      if(!gateEnabled(cfg))return jsonResp({enabled:false});
+      const now=Date.now();
+      for(const k of Object.keys(cfg.nonces))if(cfg.nonces[k].exp<now)delete cfg.nonces[k];
+      let code="";const chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      const a=new Uint8Array(8);crypto.getRandomValues(a);
+      for(const b of a)code+=chars[b%chars.length];
+      cfg.nonces[code]={exp:now+10*60*1000,uid:null};
+      await this.saveCfg();
+      return jsonResp({enabled:true,code,botUsername:cfg.botUsername,
+        deepLink:"https://t.me/"+cfg.botUsername+"?start="+code,
+        channels:publicChannels(cfg)});
+    }
+    if(path==="/api/auth/poll"&&request.method==="GET"){
+      if(!gateEnabled(cfg))return jsonResp({status:"disabled"});
+      const code=(url.searchParams.get("code")||"").toUpperCase();
+      const rec=cfg.nonces[code];
+      if(!rec||rec.exp<Date.now())return jsonResp({status:"expired"});
+      if(!rec.uid)return jsonResp({status:"pending"});
+      const missing=await checkMembership(cfg,rec.uid);
+      if(missing.length)return jsonResp({status:"notmember",missing});
+      const play=randToken(24);
+      cfg.playTokens[await sha256hex(play)]={exp:Date.now()+12*3600*1000,uid:rec.uid};
+      for(const k of Object.keys(cfg.playTokens))
+        if(cfg.playTokens[k].exp<Date.now())delete cfg.playTokens[k];
+      delete cfg.nonces[code];
+      await this.saveCfg();
+      return jsonResp({status:"ok",playToken:play});
+    }
+    if(path==="/tg/webhook"&&request.method==="POST"){
+      const secret=request.headers.get("X-Telegram-Bot-Api-Secret-Token")||"";
+      if(!cfg.webhookSecret||!timingSafeEq(secret,cfg.webhookSecret))
+        return new Response("forbidden",{status:403});
+      const upd=body||{};
+      const msg=upd.message;
+      if(msg&&msg.from&&msg.chat&&typeof msg.text==="string"){
+        const m=msg.text.trim().match(/^\/start(?:\s+([A-Za-z0-9]{4,16}))?/);
+        if(m){
+          const code=(m[1]||"").toUpperCase();
+          const rec=code?cfg.nonces[code]:null;
+          if(rec&&rec.exp>Date.now()){
+            rec.uid=msg.from.id;await this.saveCfg();
+            const missing=await checkMembership(cfg,msg.from.id);
+            const text=missing.length
+              ? "برای بازی آنلاین باید عضو این کانال‌ها باشی:\n"+
+                missing.map(c=>"• "+(c.link||c.title)).join("\n")+
+                "\nعضو شو و برگرد به صفحه‌ی بازی؛ خودش بررسی می‌کنه."
+              : "✅ عضویتت تأیید شد؛ برگرد به صفحه‌ی بازی و شروع کن.";
+            await tgApi(cfg.botToken,"sendMessage",{chat_id:msg.chat.id,text});
+          }else{
+            await tgApi(cfg.botToken,"sendMessage",{chat_id:msg.chat.id,
+              text:"سلام! برای بازی آنلاین از صفحه‌ی بازی روی دکمه‌ی بررسی عضویت بزن."});
+          }
+        }
+      }
+      return jsonResp({ok:true});
+    }
+
+    // Everything below needs an admin session.
+    if(path.startsWith("/api/admin/")){
+      if(!(await this.adminSession(request)))return jsonResp({error:"unauthorized"},401);
+      if(path==="/api/admin/state"&&request.method==="GET"){
+        return jsonResp({botUsername:cfg.botUsername,hasToken:!!cfg.botToken,
+          channels:cfg.channels,enabled:gateEnabled(cfg)});
+      }
+      if(path==="/api/admin/token"&&request.method==="POST"){
+        const token=String(body.token||"").trim();
+        if(!/^\d+:[A-Za-z0-9_-]{20,}$/.test(token))
+          return jsonResp({error:"invalid token format"},400);
+        const me=await tgApi(token,"getMe",{});
+        if(!me.ok)return jsonResp({error:"telegram rejected token: "+(me.description||"")},400);
+        cfg.botToken=token;cfg.botUsername=me.result.username;cfg.botId=me.result.id;
+        if(!cfg.webhookSecret)cfg.webhookSecret=randToken(16);
+        await this.saveCfg();
+        const origin=new URL(request.url).origin;
+        const wh=await tgApi(token,"setWebhook",{
+          url:origin+"/tg/webhook",secret_token:cfg.webhookSecret,
+          allowed_updates:["message"]});
+        return jsonResp({ok:true,botUsername:cfg.botUsername,webhook:!!wh.ok,
+          webhookError:wh.ok?null:(wh.description||"setWebhook failed")});
+      }
+      if(path==="/api/admin/channels"&&request.method==="POST"){
+        if(!cfg.botToken)return jsonResp({error:"set bot token first"},400);
+        const target=normalizeChannelInput(body.channel);
+        if(!target)return jsonResp({error:"invalid channel"},400);
+        const chat=await tgApi(cfg.botToken,"getChat",{chat_id:target});
+        if(!chat.ok)return jsonResp({error:"channel not found: "+(chat.description||"")},400);
+        const c=chat.result;
+        if(c.type!=="channel"&&c.type!=="supergroup")
+          return jsonResp({error:"not a channel"},400);
+        const member=await tgApi(cfg.botToken,"getChatMember",
+          {chat_id:c.id,user_id:cfg.botId});
+        const botStatus=member.ok&&member.result?member.result.status:null;
+        const botIsAdmin=botStatus==="administrator"||botStatus==="creator";
+        const entry={chatId:c.id,title:c.title||String(c.id),
+          username:c.username||null,botIsAdmin};
+        cfg.channels=cfg.channels.filter(x=>x.chatId!==c.id);
+        cfg.channels.push(entry);
+        await this.saveCfg();
+        return jsonResp({ok:true,channel:entry,channels:cfg.channels,
+          warning:botIsAdmin?null:"ربات ادمین این کانال نیست؛ بررسی عضویت کار نمی‌کند تا ربات را ادمین کانال کنی."});
+      }
+      if(path==="/api/admin/channels"&&request.method==="DELETE"){
+        cfg.channels=cfg.channels.filter(x=>String(x.chatId)!==String(body.chatId));
+        await this.saveCfg();
+        return jsonResp({ok:true,channels:cfg.channels});
+      }
+      if(path==="/api/admin/password"&&request.method==="POST"){
+        const pw=String(body.password||"");
+        if(pw.length<6)return jsonResp({error:"password too short"},400);
+        cfg.passSalt=randToken(12);
+        cfg.passHash=await sha256hex(cfg.passSalt+":"+pw);
+        cfg.sessions={};
+        await this.saveCfg();
+        return jsonResp({ok:true,session:await this.newSession()});
+      }
+    }
+    return jsonResp({error:"not found"},404);
+  }
   async fetch(request){
     const url=new URL(request.url);
-    if(url.pathname!=="/ws")return new Response("not found",{status:404});
+    if(url.pathname!=="/ws")return this.handleConfig(request,url);
     if(request.headers.get("Upgrade")!=="websocket")return new Response("websocket required",{status:426});
     const token=(url.searchParams.get("token")||"").slice(0,64); const rawName=(url.searchParams.get("name")||"").replace(/[\u0000-\u001f<>]/g,"").trim().slice(0,24);
     if(token.length<8)return new Response("bad token",{status:400});
@@ -149,11 +402,21 @@ export default {
     if(url.pathname==="/ws"){
       const room=(url.searchParams.get("room")||"").toUpperCase();
       if(!/^[A-Z0-9]{4,12}$/.test(room))return new Response("bad room",{status:400});
+      const cfgStub=env.GAMES.get(env.GAMES.idFromName("__config__"));
+      const check=await cfgStub.fetch(new Request(
+        "https://config/internal/check-play?play="+
+        encodeURIComponent(url.searchParams.get("play")||"")));
+      const gate=await check.json().catch(()=>({ok:false}));
+      if(!gate.ok)return new Response("membership required",{status:403});
       const id=env.GAMES.idFromName(room);
       return env.GAMES.get(id).fetch(request);
+    }
+    if(url.pathname.startsWith("/api/")||url.pathname==="/tg/webhook"){
+      const cfgStub=env.GAMES.get(env.GAMES.idFromName("__config__"));
+      return cfgStub.fetch(request);
     }
     return new Response("not found",{status:404});
   }
 };
 
-export { applyClick, freshGame };
+export { applyClick, freshGame, normalizeChannelInput, gateEnabled };
