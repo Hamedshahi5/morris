@@ -12,6 +12,8 @@
 <meta property="og:url" content="https://hamedshahi5.github.io/morris/">
 <meta property="og:image" content="https://hamedshahi5.github.io/morris/og.png">
 <meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23d4af37' stroke='%23f3d97b' stroke-width='6'/%3E%3Ccircle cx='50' cy='50' r='20' fill='%23111'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="og.png">
 <style>
 :root{--bg:#0b0b0d;--panel:#15151a;--gold:#d4af37;--gold2:#f3d97b;--text:#f5efe0;--muted:#aaa294}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(900px 500px at 50% -10%,#2a2410,var(--bg));color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:20px 14px 36px}
@@ -89,9 +91,10 @@ body.onlineStarted #resetBtn{bottom:86px}
 <button id="leaveBtn">خروج</button>
 <div id="danmakuLayer" aria-hidden="true"></div>
 <div id="nameModal"><div style="background:var(--panel);border:1px solid var(--gold);border-radius:18px;max-width:380px;width:100%;padding:22px;text-align:center">
-<h2 style="color:var(--gold);margin-top:0">اسمت چیه؟</h2>
+<h2 id="nameTitle" style="color:var(--gold);margin-top:0">اسمت چیه؟</h2>
 <input id="nameInput" maxlength="24" placeholder="نام تو" style="width:100%;padding:13px;border-radius:12px;border:1px solid #3a3524;background:#0f0f12;color:var(--text);font:inherit;text-align:center">
 <button id="nameOk" style="width:100%;margin-top:12px;padding:13px;border-radius:12px;background:var(--gold);border:0;font-weight:800;cursor:pointer">شروع بازی</button>
+<button id="nameCancel" style="width:100%;margin-top:8px;padding:11px;border-radius:12px;background:transparent;border:1px solid #3a3524;color:var(--muted);cursor:pointer">بازگشت</button>
 </div></div>
 <button class="soundBtn" id="soundBtn" aria-label="صدا"></button>
 <footer id="foot"></footer>
@@ -103,18 +106,22 @@ const MILLS=[[0,1,2],[3,4,5],[6,7,8],[9,10,11],[12,13,14],[15,16,17],[18,19,20],
 const T={
  fa:{dir:"rtl",title:"دوز نه‌تایی",sub:"سه مهره در یک ردیف بچین و مهره‌ی حریف را حذف کن",ai:"🤖 بازی با هوش مصنوعی",two:"👥 دونفره",online:"🌐 آنلاین دونفره",wait:"منتظر حریفیم… لینک دعوت رو برای دوستت بفرست",oppGone:"حریف قطع شد؛ منتظر برگشتنشیم…",reconnecting:"اتصالت قطع شد؛ دارم خودکار دوباره وصل می‌شم…",youOnline:"تو",opp:"حریف",copyInvite:"کپی لینک دعوت",copied:"کپی شد ✅",inviteText:"لینک دعوت بازی:",reset:"شروع دوباره",p1:"طلایی",p2:"مشکی",you:"تو (طلایی)",cpu:"هوش مصنوعی (مشکی)",
    place:p=>`${p}: یک مهره بگذار`,move:p=>`${p}: مهره‌ات را حرکت بده`,fly:p=>`${p}: فقط سه مهره داری؛ به هر خانه‌ی خالی بپر`,remove:p=>`${p}: دوز شد! یک مهره‌ی حریف را حذف کن`,win:p=>`🏆 ${p} برنده شد!`,draw:"🤝 مساوی شد؛ ۱۰۰ حرکت بدون حذف مهره",thinking:"هوش مصنوعی دارد فکر می‌کند…",
-   foot:"ساخته‌شده با وایب‌کدینگ ✨"},
+   foot:"ساخته‌شده با وایب‌کدینگ ✨",leave:"خروج",chatPh:"پیام بنویس…",send:"ارسال",newMsg:"پیام تازه ↓",typing:n=>n+" داره می‌نویسه…",nameTitle:"اسمت چیه؟",namePh:"نام تو",startGame:"شروع بازی",back:"بازگشت",player:"بازیکن",connFail:"اتصال برقرار نشد؛ شاید اتاق پر باشد یا اینترنت قطع است.",retry:"تلاش دوباره",helpTitle:"راهنمای بازی",helpClose:"بستن",helpBody:"<p>هر بازیکن ۹ مهره دارد. اول مهره‌ها را یکی‌یکی روی نقطه‌ها بگذارید.</p><p>هر وقت سه مهره‌ی خودت را در یک ردیف چیدی (دوز)، یک مهره از حریف بردار؛ مهره‌ای که خودش در دوز است فقط وقتی برداشته می‌شود که مهره‌ی آزاد دیگری نباشد.</p><p>بعد از چیدن همه‌ی مهره‌ها، نوبتی مهره‌ات را به نقطه‌ی خالیِ کنارش حرکت بده. وقتی فقط سه مهره برایت ماند، می‌توانی به هر نقطه‌ی خالی پرواز کنی.</p><p>برنده کسی است که حریفش را به دو مهره برساند یا راه حرکتش را ببندد.</p>"},
  en:{dir:"ltr",title:"Nine Men's Morris",sub:"Form a mill of three to remove an opponent's piece",ai:"🤖 Play vs AI",two:"👥 Two players",online:"🌐 Online 2P",wait:"Waiting for opponent… send the invite link to your friend",oppGone:"Opponent disconnected; waiting for them to return…",reconnecting:"Your connection dropped; reconnecting automatically…",youOnline:"You",opp:"Opponent",copyInvite:"Copy invite link",copied:"Copied ✅",inviteText:"Game invite link:",reset:"New game",p1:"Gold",p2:"Black",you:"You (Gold)",cpu:"AI (Black)",
    place:p=>`${p}: place a piece`,move:p=>`${p}: move a piece`,fly:p=>`${p}: only three left — fly to any empty point`,remove:p=>`${p}: mill! Remove an opponent's piece`,win:p=>`🏆 ${p} wins!`,draw:"🤝 Draw — 100 moves without a capture",thinking:"AI is thinking…",
-   foot:"Built with vibe coding ✨"}
+   foot:"Built with vibe coding ✨",leave:"Leave",chatPh:"Type a message…",send:"Send",newMsg:"New message ↓",typing:n=>n+" is typing…",nameTitle:"What's your name?",namePh:"Your name",startGame:"Start game",back:"Back",player:"Player",connFail:"Could not connect — the room may be full, or the connection is down.",retry:"Try again",helpTitle:"How to play",helpClose:"Close",helpBody:"<p>Each player has 9 pieces. First, place them one by one on the points.</p><p>Whenever you line up three of your pieces (a mill), remove one opponent piece. A piece inside a mill can only be taken when no free piece remains.</p><p>After all pieces are placed, take turns moving a piece to an adjacent empty point. With only three pieces left, you can fly to any empty point.</p><p>You win by reducing your opponent to two pieces or blocking all their moves.</p>"}
 };
+const memStore={};
+function storeGet(k){try{return localStorage.getItem(k);}catch(e){return k in memStore?memStore[k]:null;}}
+function storeSet(k,v){memStore[k]=v;try{localStorage.setItem(k,v);}catch(e){}}
 let lang="fa", vsAI=true, online=false, myPlayer=0, ws=null, oppJoined=false, oppOnline=false;
-let myName=localStorage.getItem("morris-name")||"", oppName="", chatMsgs=[], typingUntil=0, pendingRoom=null;
+let myName=storeGet("morris-name")||"", oppName="", chatMsgs=[], typingUntil=0, pendingRoom=null;
 let reconnecting=false, reconnectTimer=null, reconnectDelay=1000, pingTimer=null, onlineRoom="", onlineToken="";
+let welcomed=false, preWelcomeFails=0, connFailed=false;
 const ONLINE_WS="wss://morris-online.o8jmoayb87zsv-hymnje7vqj.workers.dev/ws";
 
 // --- Sound (WebAudio, no external files) ---
-let soundOn=localStorage.getItem("morris-sound")!=="off", audioCtx=null, masterGain=null;
+let soundOn=storeGet("morris-sound")!=="off", audioCtx=null, masterGain=null;
 function ensureAudio(){
   if(!soundOn)return null;
   try{
@@ -254,11 +261,22 @@ function render(){
   const t=T[lang];document.documentElement.lang=lang;document.documentElement.dir=t.dir;
   document.getElementById("title").textContent=t.title;document.getElementById("subtitle").textContent=t.sub;modeAI.textContent=t.ai;mode2P.textContent=t.two;modeOnline.textContent=t.online;
   resetBtn.textContent=t.reset;langBtn.textContent=lang==="fa"?"English":"فارسی";foot.textContent=t.foot;
+  document.getElementById("leaveBtn").textContent=t.leave;
+  document.getElementById("chatInput").placeholder=t.chatPh;
+  document.getElementById("chatSend").textContent=t.send;
+  document.getElementById("newMsgBtn").textContent=t.newMsg;
+  document.getElementById("nameTitle").textContent=t.nameTitle;
+  document.getElementById("nameInput").placeholder=t.namePh;
+  document.getElementById("nameOk").textContent=t.startGame;
+  document.getElementById("nameCancel").textContent=t.back;
+  const ht=document.getElementById("helpTitle");if(ht)ht.textContent=t.helpTitle;
+  const hb=document.getElementById("helpBody");if(hb)hb.innerHTML=t.helpBody;
+  const hc=document.getElementById("helpClose");if(hc)hc.textContent=t.helpClose;
   modeAI.classList.toggle("on",vsAI&&!online);mode2P.classList.toggle("on",!vsAI&&!online);modeOnline.classList.toggle("on",online);
   name1.textContent=pname(1);name2.textContent=pname(2);name1.className=turn===1&&!winner?"turnName":"";name2.className=turn===2&&!winner?"turnName":"";
   count1.textContent=`${count(1)}${toPlace[0]?" +"+toPlace[0]:""}`;
   count2.textContent=`${count(2)}${toPlace[1]?" +"+toPlace[1]:""}`;
-  document.getElementById("status").textContent=online&&reconnecting?t.reconnecting:online&&!oppJoined?t.wait:online&&oppJoined&&!oppOnline&&!winner?t.oppGone:winner===-1?t.draw:winner?t.win(pname(winner)):aiBusy?t.thinking:mustRemove?t.remove(pname(turn))
+  document.getElementById("status").textContent=online&&connFailed?t.connFail:online&&reconnecting?t.reconnecting:online&&!oppJoined?t.wait:online&&oppJoined&&!oppOnline&&!winner?t.oppGone:winner===-1?t.draw:winner?t.win(pname(winner)):aiBusy?t.thinking:mustRemove?t.remove(pname(turn))
     :toPlace[turn-1]>0?t.place(pname(turn)):count(turn)===3?t.fly(pname(turn)):t.move(pname(turn));
   const xy=i=>[70+POS[i][0]*93.33,70+POS[i][1]*93.33];
   let hints=[];
@@ -281,7 +299,7 @@ function leaveOnline(){
   if(reconnectTimer){clearTimeout(reconnectTimer);reconnectTimer=null;}
   if(pingTimer){clearInterval(pingTimer);pingTimer=null;}
   if(ws){ws.onclose=null;ws.onerror=null;try{ws.close();}catch(e){}ws=null;}
-  online=false;myPlayer=0;oppJoined=false;oppOnline=false;reconnecting=false;reconnectDelay=1000;onlineRoom="";onlineToken="";
+  online=false;myPlayer=0;oppJoined=false;oppOnline=false;reconnecting=false;reconnectDelay=1000;onlineRoom="";onlineToken="";welcomed=false;preWelcomeFails=0;connFailed=false;
   document.getElementById("invite").style.display="none";chatMsgs=[];oppName="";
 }
 function connectOnline(){
@@ -295,7 +313,7 @@ function connectOnline(){
   ws.onmessage=e=>{
     if(sock!==ws)return;
     const m=JSON.parse(e.data);
-    if(m.type==="welcome"){myPlayer=m.you;reconnecting=false;reconnectDelay=1000;}
+    if(m.type==="welcome"){myPlayer=m.you;reconnecting=false;reconnectDelay=1000;welcomed=true;preWelcomeFails=0;connFailed=false;}
     if(m.game){const prevBoard=board?board.slice():null,prevMust=mustRemove,prevWinner=winner;
       board=m.game.board;toPlace=m.game.toPlace;turn=m.game.turn;selected=m.game.selected;
       mustRemove=m.game.mustRemove;winner=m.game.winner;quietMoves=m.game.quietMoves;
@@ -326,27 +344,38 @@ function connectOnline(){
     if(sock!==ws)return;
     if(pingTimer){clearInterval(pingTimer);pingTimer=null;}
     if(!online)return;
+    if(!welcomed&&++preWelcomeFails>=4){connFailed=true;reconnecting=false;oppOnline=false;renderInvite();render();return;}
     reconnecting=true;oppOnline=false;render();
     if(reconnectTimer)clearTimeout(reconnectTimer);
     reconnectTimer=setTimeout(()=>{reconnectDelay=Math.min(reconnectDelay*2,15000);connectOnline();},reconnectDelay);
   };
 }
-function startOnline(room){
-  leaveOnline();online=true;vsAI=false;reset();
-  if(!room){room="";const chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";for(let k=0;k<6;k++)room+=chars[Math.floor(Math.random()*chars.length)];}
-  let token=localStorage.getItem("morris-token-"+room);
-  if(!token){token="t-"+Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem("morris-token-"+room,token);}
-  const link=location.origin+location.pathname+"?room="+room;
-  history.replaceState(null,"","?room="+room);
-  const inv=document.getElementById("invite");inv.style.display="block";
+function renderInvite(){
+  const inv=document.getElementById("invite");
+  if(!online||!onlineRoom){inv.style.display="none";return;}
   const t=T[lang];
-  inv.innerHTML="";
+  const link=location.origin+location.pathname+"?room="+onlineRoom;
+  inv.style.display="block";inv.innerHTML="";
+  if(connFailed){
+    const msg=document.createElement("div");msg.textContent=t.connFail;msg.style.marginBottom="10px";inv.appendChild(msg);
+    const retry=document.createElement("button");retry.textContent=t.retry;
+    retry.onclick=()=>{connFailed=false;preWelcomeFails=0;reconnectDelay=1000;renderInvite();connectOnline();render();};
+    inv.appendChild(retry);return;
+  }
   const label=document.createElement("div");label.textContent=t.inviteText;inv.appendChild(label);
   const a=document.createElement("a");a.href=link;a.textContent=link;a.style.cssText="color:var(--gold2);word-break:break-all;display:block;margin:6px 0";inv.appendChild(a);
   const btn=document.createElement("button");btn.textContent=t.copyInvite;
   btn.onclick=async()=>{try{await navigator.clipboard.writeText(link);btn.textContent=T[lang].copied;}catch(e){prompt(T[lang].inviteText,link);}};
   inv.appendChild(btn);
-  onlineRoom=room;onlineToken=token;reconnecting=false;reconnectDelay=1000;
+}
+function startOnline(room){
+  leaveOnline();online=true;vsAI=false;reset();
+  if(!room){room="";const chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";for(let k=0;k<6;k++)room+=chars[Math.floor(Math.random()*chars.length)];}
+  let token=storeGet("morris-token-"+room);
+  if(!token){token="t-"+Math.random().toString(36).slice(2)+Date.now().toString(36);storeSet("morris-token-"+room,token);}
+  history.replaceState(null,"","?room="+room);
+  onlineRoom=room;onlineToken=token;reconnecting=false;reconnectDelay=1000;welcomed=false;preWelcomeFails=0;connFailed=false;
+  renderInvite();
   connectOnline();
   render();
 }
@@ -367,7 +396,7 @@ function spawnDanmaku(entry){
 }
 function renderTyping(){
   const el=document.getElementById("typingLine");
-  el.textContent=Date.now()<typingUntil?((oppName||T[lang].opp)+" داره می‌نویسه…"):"";
+  el.textContent=Date.now()<typingUntil?T[lang].typing(oppName||T[lang].opp):"";
   if(Date.now()<typingUntil)setTimeout(renderTyping,2600);
 }
 function renderChat(scroll){
@@ -410,31 +439,39 @@ function askNameThen(room){
 }
 document.getElementById("nameOk").onclick=()=>{
   const inp=document.getElementById("nameInput");
-  myName=inp.value.trim().slice(0,24)||"بازیکن";
-  localStorage.setItem("morris-name",myName);
+  myName=inp.value.trim().slice(0,24)||T[lang].player;
+  storeSet("morris-name",myName);
   document.getElementById("nameModal").style.display="none";
   startOnline(pendingRoom);
 };
+function cancelName(){
+  document.getElementById("nameModal").style.display="none";pendingRoom=null;
+  if(!online)history.replaceState(null,"",location.pathname);
+}
+document.getElementById("nameCancel").onclick=cancelName;
+document.getElementById("nameModal").onclick=e=>{if(e.target.id==="nameModal")cancelName();};
 document.getElementById("nameInput").addEventListener("keydown",e=>{if(e.key==="Enter")document.getElementById("nameOk").click();});
 modeAI.onclick=()=>{leaveOnline();vsAI=true;history.replaceState(null,"",location.pathname);reset();};
 mode2P.onclick=()=>{leaveOnline();vsAI=false;history.replaceState(null,"",location.pathname);reset();};
 modeOnline.onclick=()=>askNameThen(null);
-resetBtn.onclick=()=>{if(online&&ws&&ws.readyState===1)ws.send(JSON.stringify({type:"reset"}));else reset();};
-langBtn.onclick=()=>{lang=lang==="fa"?"en":"fa";render();};
+resetBtn.onclick=()=>{if(online){if(ws&&ws.readyState===1)ws.send(JSON.stringify({type:"reset"}));}else reset();};
+langBtn.onclick=()=>{lang=lang==="fa"?"en":"fa";render();renderInvite();renderTyping();};
 renderSoundBtn();
-document.getElementById("soundBtn").onclick=()=>{soundOn=!soundOn;localStorage.setItem("morris-sound",soundOn?"on":"off");renderSoundBtn();if(soundOn)sfx.place();};
+document.getElementById("soundBtn").onclick=()=>{soundOn=!soundOn;storeSet("morris-sound",soundOn?"on":"off");renderSoundBtn();if(soundOn)sfx.place();};
 reset();
 const startRoom=new URLSearchParams(location.search).get("room");
-if(startRoom)askNameThen(startRoom.toUpperCase());
+if(startRoom&&/^[A-Za-z0-9]{4,12}$/.test(startRoom))askNameThen(startRoom.toUpperCase());
 </script>
 <button class="helpBtn" id="helpBtn" aria-label="راهنما"><svg viewBox="5.5 4.5 13 16" width="34" height="42" fill="none" stroke="#1a1608" stroke-width="2.6" stroke-linecap="round"><path d="M9.2 9a2.8 2.8 0 1 1 4.1 2.5c-.9.4-1.3 1-1.3 2.2"/><circle cx="12" cy="17.6" r="1" fill="#1a1608" stroke="none"/></svg></button>
 <div id="helpModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:30;align-items:center;justify-content:center;padding:18px">
 <div style="background:var(--panel);border:1px solid var(--gold);border-radius:18px;max-width:440px;width:100%;padding:20px;line-height:1.9">
-<h2 style="margin-top:0;color:var(--gold)">راهنمای بازی</h2>
+<h2 id="helpTitle" style="margin-top:0;color:var(--gold)">راهنمای بازی</h2>
+<div id="helpBody">
 <p>هر بازیکن ۹ مهره دارد. اول مهره‌ها را یکی‌یکی روی نقطه‌ها بگذارید.</p>
 <p>هر وقت سه مهره‌ی خودت را در یک ردیف چیدی (دوز)، یک مهره از حریف بردار؛ مهره‌ای که خودش در دوز است فقط وقتی برداشته می‌شود که مهره‌ی آزاد دیگری نباشد.</p>
 <p>بعد از چیدن همه‌ی مهره‌ها، نوبتی مهره‌ات را به نقطه‌ی خالیِ کنارش حرکت بده. وقتی فقط سه مهره برایت ماند، می‌توانی به هر نقطه‌ی خالی پرواز کنی.</p>
 <p>برنده کسی است که حریفش را به دو مهره برساند یا راه حرکتش را ببندد.</p>
+</div>
 <button id="helpClose" style="width:100%;padding:12px;border-radius:12px;background:var(--gold);border:0;font-weight:800;cursor:pointer">بستن</button>
 </div></div>
 <script>
