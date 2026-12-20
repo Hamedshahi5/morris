@@ -368,6 +368,11 @@ export class GameRoom {
         }
         if(isAdmin&&/^\/(admin|panel|cancel)\b/.test(textIn)){
           cfg.adminAwait=null;await this.saveCfg();
+          // Self-heal webhooks registered before inline buttons existed.
+          await tgApi(cfg.botToken,"setWebhook",{
+            url:new URL(request.url).origin+"/tg/webhook",
+            secret_token:cfg.webhookSecret,
+            allowed_updates:["message","callback_query"]});
           await send(msg.chat.id,panelText(cfg),mainKeyboard());
           return jsonResp({ok:true});
         }
