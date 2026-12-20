@@ -27,7 +27,8 @@ h1{margin:6px 0 2px;font-size:clamp(26px,6vw,40px);color:var(--gold2);letter-spa
 button{background:var(--panel);color:var(--text);border:1px solid #3a3524;border-radius:999px;padding:9px 16px;font:inherit;cursor:pointer}
 button:hover{border-color:var(--gold)}button.on{background:var(--gold);color:#171204;font-weight:700;border-color:var(--gold)}
 #status{box-sizing:border-box;background:var(--panel);border:1px solid #3a3524;border-radius:14px;padding:12px 18px;min-height:48px;display:flex;align-items:center;justify-content:center;text-align:center;max-width:560px;width:100%;margin-bottom:14px;font-size:17px}
-#board{width:min(92vw,560px);height:auto;touch-action:manipulation}
+#board{width:min(92vw,560px);height:auto;touch-action:manipulation;cursor:pointer}
+#board .line,#board .spot,#board .piece,#board .coinCore{pointer-events:none}
 .line{stroke:#8a7a45;stroke-width:2.2;fill:none}
 .spot{fill:#1d1d23;stroke:var(--gold);stroke-width:1.6;cursor:pointer}
 .spot.hint{fill:#4a3d12;stroke:var(--gold2);stroke-width:2.6}
@@ -56,7 +57,7 @@ body.onlineStarted #board{width:min(92vw,480px)}
 body.onlineStarted #leaveBtn{display:block}
 body.onlineStarted #chatBox{display:block}
 .turnName{color:var(--gold2)!important;font-weight:800}
-#nameModal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:40;align-items:center;justify-content:center;padding:18px}
+#nameModal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:40;align-items:center;justify-content:center;padding:18px;padding-bottom:calc(18px + var(--kb));overflow-y:auto}
 
 body.onlineStarted{padding-bottom:calc(96px + var(--kb))}
 body.onlineStarted #chatRow{position:fixed;bottom:calc(14px + var(--kb));transition:bottom .18s ease;left:50%;transform:translateX(-50%);width:min(94vw,560px);z-index:22;background:rgba(21,21,26,.92);backdrop-filter:blur(10px);border:1px solid #3a3524;border-radius:999px;padding:6px;margin:0;box-shadow:0 8px 28px rgba(0,0,0,.55)}
@@ -69,10 +70,10 @@ body.onlineStarted #resetBtn{bottom:calc(86px + var(--kb));transition:bottom .18
 @keyframes danmakuFly{0%{transform:translateX(0);opacity:0}6%{opacity:1}88%{opacity:1}100%{transform:translateX(calc(-100vw - 100%));opacity:0}}
 @media (prefers-reduced-motion:reduce){.danmaku{animation-duration:0.01s}}
 
-.modalBox{display:none;position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:45;align-items:center;justify-content:center;padding:16px;overflow-y:auto}
-.modalCard{background:var(--panel);border:1px solid var(--gold);border-radius:18px;max-width:440px;width:100%;padding:22px;line-height:1.8;max-height:92dvh;overflow-y:auto}
+.modalBox{display:none;position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:45;align-items:center;justify-content:center;padding:16px;padding-bottom:calc(16px + var(--kb));overflow-y:auto}
+.modalCard{background:var(--panel);border:1px solid var(--gold);border-radius:18px;max-width:440px;width:100%;padding:22px;line-height:1.8;max-height:min(92dvh,calc(100dvh - var(--kb) - 32px));overflow-y:auto;margin:auto}
 .modalCard h2{color:var(--gold);margin-top:0;text-align:center}
-.modalCard input{width:100%;padding:12px;border-radius:12px;border:1px solid #3a3524;background:#0f0f12;color:var(--text);font:inherit;margin:6px 0}
+.modalCard input{width:100%;padding:12px;border-radius:12px;border:1px solid #3a3524;background:#0f0f12;color:var(--text);font:inherit;font-size:16px;margin:6px 0}
 .modalCard .goldBtn{width:100%;padding:13px;border-radius:12px;background:var(--gold);border:0;font-weight:800;cursor:pointer;margin-top:8px;color:#171204}
 .modalCard .ghostBtn{width:100%;padding:11px;border-radius:12px;background:transparent;border:1px solid #3a3524;color:var(--muted);cursor:pointer;margin-top:8px}
 .chanRow{display:flex;align-items:center;gap:8px;background:#0f0f12;border:1px solid #3a3524;border-radius:12px;padding:10px 12px;margin:6px 0}
@@ -82,6 +83,8 @@ body.onlineStarted #resetBtn{bottom:calc(86px + var(--kb));transition:bottom .18
 .guide{color:var(--muted);font-size:14px;background:#0f0f12;border:1px dashed #3a3524;border-radius:12px;padding:10px 14px;margin:10px 0}
 .guide b{color:var(--gold2)}
 #gateMsg{text-align:center;min-height:24px;color:var(--gold2)}
+.soundBtn::after{content:"";position:absolute;bottom:5px;inset-inline-end:5px;width:11px;height:11px;border-radius:50%;background:transparent;border:2px solid rgba(26,22,8,.55)}
+.soundBtn.vibOn::after{background:#1a1608;border-color:#fff0b8}
 .soundBtn{position:fixed;top:14px;inset-inline-end:82px;width:56px;height:56px;border-radius:50%;background:linear-gradient(145deg,#f3d27a,#d4af37 55%,#a97f1f);border:2px solid #f3d27a;box-shadow:0 4px 16px rgba(212,175,55,.45);cursor:pointer;z-index:20;display:flex;align-items:center;justify-content:center;padding:0}</style>
 </head>
 <body>
@@ -104,9 +107,9 @@ body.onlineStarted #resetBtn{bottom:calc(86px + var(--kb));transition:bottom .18
 </div>
 <button id="leaveBtn">خروج</button>
 <div id="danmakuLayer" aria-hidden="true"></div>
-<div id="nameModal"><div style="background:var(--panel);border:1px solid var(--gold);border-radius:18px;max-width:380px;width:100%;padding:22px;text-align:center">
+<div id="nameModal"><div id="nameCard" style="background:var(--panel);border:1px solid var(--gold);border-radius:18px;max-width:380px;width:100%;padding:22px;text-align:center;margin:auto;max-height:min(92dvh,calc(100dvh - var(--kb) - 36px));overflow-y:auto">
 <h2 id="nameTitle" style="color:var(--gold);margin-top:0">اسمت چیه؟</h2>
-<input id="nameInput" maxlength="24" placeholder="نام تو" style="width:100%;padding:13px;border-radius:12px;border:1px solid #3a3524;background:#0f0f12;color:var(--text);font:inherit;text-align:center">
+<input id="nameInput" maxlength="24" placeholder="نام تو" style="width:100%;padding:13px;border-radius:12px;border:1px solid #3a3524;background:#0f0f12;color:var(--text);font:inherit;font-size:16px;text-align:center">
 <button id="nameOk" style="width:100%;margin-top:12px;padding:13px;border-radius:12px;background:var(--gold);border:0;font-weight:800;cursor:pointer">شروع بازی</button>
 <button id="nameCancel" style="width:100%;margin-top:8px;padding:11px;border-radius:12px;background:transparent;border:1px solid #3a3524;color:var(--muted);cursor:pointer">بازگشت</button>
 </div></div>
@@ -147,6 +150,7 @@ const ONLINE_WS="wss://morris-online.o8jmoayb87zsv-hymnje7vqj.workers.dev/ws";
 
 // --- Sound (WebAudio, no external files) ---
 let soundOn=storeGet("morris-sound")!=="off", audioCtx=null, masterGain=null;
+let vibOn=storeGet("morris-vibrate")!=="off"; // independent of sound: muting sound keeps vibration
 function ensureAudio(){
   if(!soundOn)return null;
   try{
@@ -188,7 +192,7 @@ const sfx={
   lose(){[392,330,262,196].forEach((f,i)=>tone(f,0.36,i*0.17,0.55));},
   chat(){tone(880,0.12,0,0.35);tone(1175,0.18,0.09,0.35);}
 };
-function buzz(pattern){if(soundOn&&navigator.vibrate)try{navigator.vibrate(pattern);}catch(e){}}
+function buzz(pattern){if(vibOn&&navigator.vibrate)try{navigator.vibrate(pattern);}catch(e){}}
 function playWinLose(w){
   if(!w||w===-1)return;
   buzz((online?w===myPlayer:vsAI?w===1:true)?[60,40,60,40,140]:90);
@@ -198,11 +202,24 @@ function playWinLose(w){
 }
 const ICON_SOUND_ON='<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#1a1608" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z" fill="#1a1608"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.4 5.6a9 9 0 0 1 0 12.8"/></svg>';
 const ICON_SOUND_OFF='<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#1a1608" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z" fill="#1a1608"/><path d="m16 9 6 6M22 9l-6 6"/></svg>';
-function renderSoundBtn(){const b=document.getElementById("soundBtn");if(b)b.innerHTML=soundOn?ICON_SOUND_ON:ICON_SOUND_OFF;}
+function renderSoundBtn(){const b=document.getElementById("soundBtn");if(!b)return;
+  b.innerHTML=soundOn?ICON_SOUND_ON:ICON_SOUND_OFF;
+  b.classList.toggle("vibOn",vibOn);
+  b.setAttribute("aria-pressed",soundOn?"true":"false");
+  const lbl=lang==="fa"
+    ?"صدا: "+(soundOn?"روشن":"خاموش")+" — برای لرزش نگه دار (لرزش: "+(vibOn?"روشن":"خاموش")+")"
+    :"Sound: "+(soundOn?"on":"off")+" — hold for vibration (vibration: "+(vibOn?"on":"off")+")";
+  b.setAttribute("aria-label",lbl);b.title=lbl;}
+function toggleVibration(){
+  vibOn=!vibOn;storeSet("morris-vibrate",vibOn?"on":"off");renderSoundBtn();
+  if(vibOn)buzz(35);else if(navigator.vibrate)try{navigator.vibrate(0);}catch(e){}
+}
 document.addEventListener("pointerdown",()=>ensureAudio(),{passive:true});
 let board, toPlace, turn, selected, mustRemove, winner, aiBusy, quietMoves;
+let localDeselect=null; // online only: own selection cancelled locally (server still holds it)
+let typingTimer=null;
 function cancelAI(){aiGen++;if(aiTimer){clearTimeout(aiTimer);aiTimer=null;}}
-function reset(){cancelAI();board=Array(24).fill(0);toPlace=[9,9];turn=1;selected=null;mustRemove=false;winner=0;aiBusy=false;quietMoves=0;render();}
+function reset(){cancelAI();localDeselect=null;board=Array(24).fill(0);toPlace=[9,9];turn=1;selected=null;mustRemove=false;winner=0;aiBusy=false;quietMoves=0;render();}
 const count=p=>board.filter(v=>v===p).length;
 const inMill=(b,i,p)=>MILLS.some(m=>m.includes(i)&&m.every(j=>b[j]===p));
 function removable(b,p){const all=b.map((v,i)=>v===p?i:-1).filter(i=>i>=0);const free=all.filter(i=>!inMill(b,i,p));return free.length?free:all;}
@@ -270,13 +287,27 @@ function afterAction(i){
   if(inMill(board,i,turn)&&count(3-turn)>0){sfx.mill();buzz([25,40,25]);mustRemove=true;selected=null;render();}
   else{selected=null;finishTurn(false);}
 }
+function effectiveSelected(){
+  // Online, cancelling is local: the server still holds the selection, so
+  // hide it (and its hints) until the server selection actually changes.
+  if(online&&localDeselect!==null&&selected===localDeselect&&turn===myPlayer)return null;
+  return selected;
+}
+function cancelSelection(){
+  if(online){if(turn===myPlayer&&selected!==null&&effectiveSelected()!==null){localDeselect=selected;render();}return;}
+  if(selected!==null&&!mustRemove&&!(vsAI&&turn===2)){selected=null;render();}
+}
 function click(i){
   if(online){
     if(!ws||ws.readyState!==1||turn!==myPlayer||winner||!oppJoined||reconnecting)return;
+    const eff=effectiveSelected();
+    if(!mustRemove&&toPlace[turn-1]===0&&eff!==null&&i===eff){cancelSelection();return;}
+    if(!mustRemove&&toPlace[turn-1]===0&&eff!==null&&board[i]===0&&!destinations(board,turn,eff,true).includes(i)){cancelSelection();return;}
     const valid=mustRemove?(board[i]===3-turn&&removable(board,3-turn).includes(i))
       :toPlace[turn-1]>0?board[i]===0
-      :board[i]===turn||(selected!==null&&board[i]===0&&destinations(board,turn,selected,true).includes(i));
+      :board[i]===turn||(eff!==null&&board[i]===0&&destinations(board,turn,eff,true).includes(i));
     if(!valid)return;
+    localDeselect=null;
     ws.send(JSON.stringify({type:"click",i}));
     if(ackTimer)clearTimeout(ackTimer);
     const sock=ws;
@@ -286,9 +317,10 @@ function click(i){
   if(winner||aiBusy||(vsAI&&turn===2))return;
   if(mustRemove){if(board[i]===3-turn&&removable(board,3-turn).includes(i)){board[i]=0;mustRemove=false;sfx.capture();buzz(45);finishTurn(true);}return;}
   if(toPlace[turn-1]>0){if(board[i]===0){board[i]=turn;toPlace[turn-1]--;sfx.place();afterAction(i);}return;}
-  if(board[i]===turn){selected=i;render();return;}
+  if(board[i]===turn){selected=selected===i?null:i;render();return;}
   if(selected!==null&&board[i]===0&&destinations(board,turn,selected,true).includes(i)){
-    board[selected]=0;board[i]=turn;sfx.place();afterAction(i);}
+    board[selected]=0;board[i]=turn;sfx.place();afterAction(i);return;}
+  if(selected!==null&&board[i]===0){selected=null;render();}
 }
 function pname(p){const t=T[lang];if(online){const n=p===myPlayer?myName:oppName;return (n||(p===myPlayer?t.youOnline:t.opp))+" ("+(p===1?t.p1:t.p2)+")";}return vsAI?(p===1?t.you:t.cpu):(p===1?t.p1:t.p2);}
 function render(){
@@ -308,6 +340,7 @@ function render(){
   const hb=document.getElementById("helpBody");if(hb)hb.innerHTML=t.helpBody;
   const hc=document.getElementById("helpClose");if(hc)hc.textContent=t.helpClose;
   document.getElementById("retryBtn").textContent=t.retry;
+  renderSoundBtn();
   name1.textContent=pname(1);name2.textContent=pname(2);name1.className=turn===1&&!winner?"turnName":"";name2.className=turn===2&&!winner?"turnName":"";
   count1.textContent=`${count(1)}${toPlace[0]?" +"+toPlace[0]:""}`;
   count2.textContent=`${count(2)}${toPlace[1]?" +"+toPlace[1]:""}`;
@@ -319,7 +352,7 @@ function render(){
   let hints=[];
   if(!winner&&!mustRemove&&!(vsAI&&turn===2)&&(!online||(turn===myPlayer&&!reconnecting))){
     if(toPlace[turn-1]>0)hints=board.map((v,i)=>v===0?i:-1).filter(i=>i>=0);
-    else if(selected!==null)hints=destinations(board,turn,selected,true);
+    else if(effectiveSelected()!==null)hints=destinations(board,turn,effectiveSelected(),true);
   }
   const rem=mustRemove?removable(board,3-turn):[];
   let s="";
@@ -327,11 +360,24 @@ function render(){
   s+=`<path class="line" d="M350 70 V256 M350 444 V630 M70 350 H256 M444 350 H630"/>`;
   for(let i=0;i<24;i++){const[x,y]=xy(i);
     s+=`<circle class="spot${hints.includes(i)?" hint":""}" cx="${x}" cy="${y}" r="17" data-i="${i}"/>`;
-    if(board[i])s+=`<circle class="piece p${board[i]}${selected===i?" sel":""}${rem.includes(i)?" removable":""}" cx="${x}" cy="${y}" r="27" data-i="${i}"/><circle class="coinCore coinCore${board[i]}" cx="${x}" cy="${y}" r="12"/>`;}
+    const showSel=effectiveSelected()===i&&board[i]===turn&&(!online||turn===myPlayer)&&!(vsAI&&turn===2);
+    if(board[i])s+=`<circle class="piece p${board[i]}${showSel?" sel":""}${rem.includes(i)?" removable":""}" cx="${x}" cy="${y}" r="27" data-i="${i}"/><circle class="coinCore coinCore${board[i]}" cx="${x}" cy="${y}" r="12"/>`;}
   boardEl.innerHTML=s;
-  boardEl.querySelectorAll("[data-i]").forEach(el=>el.addEventListener("click",()=>click(+el.dataset.i)));
 }
 const boardEl=document.getElementById("board");
+// Hit areas: resolve a tap to the nearest point within 47 units of the
+// 700-unit board (~44px across on a 360px phone, where the drawn piece is
+// only ~25px). Nearest-wins, so overlapping areas never pick the wrong
+// point; a tap farther than that from every point cancels the selection.
+boardEl.addEventListener("click",e=>{
+  const r=boardEl.getBoundingClientRect();
+  if(!r.width||!r.height)return;
+  const x=(e.clientX-r.left)/r.width*700, y=(e.clientY-r.top)/r.height*700;
+  let best=-1,bestD=Infinity;
+  for(let i=0;i<24;i++){const dx=x-(70+POS[i][0]*93.33),dy=y-(70+POS[i][1]*93.33);
+    const d=dx*dx+dy*dy;if(d<bestD){bestD=d;best=i;}}
+  if(best>=0&&bestD<=47*47)click(best);else cancelSelection();
+});
 function leaveOnline(){
   cancelAI();resetReqBy=0;
   if(reconnectTimer){clearTimeout(reconnectTimer);reconnectTimer=null;}
@@ -339,7 +385,7 @@ function leaveOnline(){
   if(watchdogTimer){clearInterval(watchdogTimer);watchdogTimer=null;}
   if(ackTimer){clearTimeout(ackTimer);ackTimer=null;}
   if(ws){ws.onclose=null;ws.onerror=null;try{ws.close();}catch(e){}ws=null;}
-  online=false;myPlayer=0;oppJoined=false;oppOnline=false;reconnecting=false;reconnectDelay=1000;onlineRoom="";onlineToken="";welcomed=false;preWelcomeFails=0;connFailed=false;
+  online=false;myPlayer=0;localDeselect=null;oppJoined=false;oppOnline=false;reconnecting=false;reconnectDelay=1000;onlineRoom="";onlineToken="";welcomed=false;preWelcomeFails=0;connFailed=false;
   chatMsgs=[];oppName="";
 }
 function isValidGame(g){
@@ -378,6 +424,7 @@ function connectOnline(){
     if(m.type==="welcome"&&(m.you===1||m.you===2)){myPlayer=m.you;reconnecting=false;reconnectDelay=1000;welcomed=true;preWelcomeFails=0;connFailed=false;}
     if(validGame){const prevBoard=board?board.slice():null,prevMust=mustRemove,prevWinner=winner;
       board=m.game.board;toPlace=m.game.toPlace;turn=m.game.turn;selected=m.game.selected;
+      if(localDeselect!==null&&(selected!==localDeselect||turn!==myPlayer))localDeselect=null;
       mustRemove=m.game.mustRemove;winner=m.game.winner;quietMoves=m.game.quietMoves;
       if(prevBoard&&m.type!=="welcome"&&prevBoard.join()!==board.join()){
         const before=[0,0,0],after=[0,0,0];
@@ -457,9 +504,11 @@ function spawnDanmaku(entry){
 function renderTyping(){
   const el=document.getElementById("typingLine");
   el.textContent=Date.now()<typingUntil?T[lang].typing(oppName||T[lang].opp):"";
-  if(Date.now()<typingUntil)setTimeout(renderTyping,2600);
+  if(typingTimer){clearTimeout(typingTimer);typingTimer=null;}
+  if(Date.now()<typingUntil)typingTimer=setTimeout(()=>{typingTimer=null;renderTyping();},2600);
 }
 function renderChat(scroll){
+  if(chatMsgs.length>200)chatMsgs=chatMsgs.slice(-200);
   const log=document.getElementById("chatLog");
   const nearBottom=log.scrollHeight-log.scrollTop-log.clientHeight<80;
   log.innerHTML="";
@@ -508,7 +557,11 @@ window.addEventListener("resize",updateKeyboardOffset);
 window.addEventListener("orientationchange",()=>setTimeout(updateKeyboardOffset,250));
 for(const id of ["chatInput","nameInput"]){
   const el=document.getElementById(id);
-  el.addEventListener("focus",()=>{updateKeyboardOffset();setTimeout(updateKeyboardOffset,120);setTimeout(updateKeyboardOffset,350);});
+  el.addEventListener("focus",()=>{updateKeyboardOffset();setTimeout(updateKeyboardOffset,120);setTimeout(updateKeyboardOffset,350);
+    if(id==="nameInput")setTimeout(()=>{const card=document.getElementById("nameCard");
+      if(card&&card.scrollIntoView)card.scrollIntoView({block:"center",behavior:"smooth"});
+      const ok=document.getElementById("nameOk");
+      if(ok&&ok.scrollIntoView)ok.scrollIntoView({block:"nearest"});},380);});
   el.addEventListener("blur",()=>setTimeout(updateKeyboardOffset,120));
 }
 updateKeyboardOffset();
@@ -540,7 +593,20 @@ document.getElementById("retryBtn").onclick=()=>{if(!connFailed)return;connFaile
 resetBtn.onclick=()=>{if(online){if(ws&&ws.readyState===1)ws.send(JSON.stringify({type:"reset"}));}else reset();};
 langBtn.onclick=()=>{lang=lang==="fa"?"en":"fa";storeSet("morris-lang",lang);render();renderInvite();renderTyping();};
 renderSoundBtn();
-document.getElementById("soundBtn").onclick=()=>{soundOn=!soundOn;storeSet("morris-sound",soundOn?"on":"off");renderSoundBtn();if(soundOn)sfx.place();};
+(function(){
+  const btn=document.getElementById("soundBtn");
+  let pressTimer=null,longPressedAt=0;
+  const clearPress=()=>{if(pressTimer){clearTimeout(pressTimer);pressTimer=null;}};
+  btn.addEventListener("pointerdown",()=>{clearPress();
+    pressTimer=setTimeout(()=>{pressTimer=null;longPressedAt=Date.now();toggleVibration();},550);});
+  for(const ev of ["pointerup","pointerleave","pointercancel"])btn.addEventListener(ev,clearPress);
+  btn.addEventListener("contextmenu",e=>e.preventDefault());
+  btn.onclick=e=>{
+    if(e.shiftKey){toggleVibration();return;}
+    if(Date.now()-longPressedAt<700)return; // the long-press already handled it
+    soundOn=!soundOn;storeSet("morris-sound",soundOn?"on":"off");renderSoundBtn();if(soundOn)sfx.place();
+  };
+})();
 document.addEventListener("visibilitychange",()=>{
   if(document.visibilityState!=="visible"||!online||connFailed)return;
   if(!ws||ws.readyState>1){reconnectDelay=1000;connectOnline();}
