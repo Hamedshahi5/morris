@@ -87,7 +87,7 @@ body.onlineStarted #resetBtn{bottom:calc(86px + var(--kb));transition:bottom .18
   <button id="mode2P"></button>
   <button id="modeOnline"></button>
   <button id="langBtn">English</button>
-  <button id="adminBtn">⚙️ پنل مدیریت</button>
+  <button id="adminBtn">⚙️ راه‌اندازی ربات</button>
   <button id="resetBtn"></button>
 </div>
 <div id="invite" style="display:none;background:var(--panel);border:1px solid #3a3524;border-radius:14px;padding:12px 18px;max-width:560px;width:100%;margin-bottom:14px;text-align:center"></div>
@@ -121,24 +121,20 @@ body.onlineStarted #resetBtn{bottom:calc(86px + var(--kb));transition:bottom .18
 <button id="gateCancel" class="ghostBtn">بازگشت</button>
 </div></div>
 <div id="adminModal" class="modalBox"><div class="modalCard">
-<h2>پنل مدیریت</h2>
+<h2>راه‌اندازی ربات</h2>
 <div id="adminAuth">
 <div class="guide" id="adminAuthGuide"></div>
-<input id="adminPass" type="password" placeholder="رمز پنل مدیریت" autocomplete="current-password">
+<input id="adminPass" type="password" placeholder="رمز راه‌اندازی" autocomplete="current-password">
 <button id="adminLoginBtn" class="goldBtn">ورود</button>
 </div>
 <div id="adminPanel" style="display:none">
 <div class="guide">
-<b>راه‌اندازی:</b> ۱) در تلگرام با BotFather یک ربات بساز. ۲) توکن ربات را فقط همین‌جا وارد کن (در چت نفرست). ۳) ربات را <b>ادمین همه‌ی کانال‌ها</b> کن؛ بدون ادمین بودن، بررسی عضویت کار نمی‌کند. ۴) کانال‌ها را با آیدی مثل <span dir="ltr">@channel</span> اضافه کن. وقتی حداقل یک کانال ثبت شود، عضویت برای بازی آنلاین اجباری می‌شود.
+<b>راه‌اندازی اولیه:</b> ۱) توکن ربات را فقط همین‌جا وارد کن (در چت نفرست). ۲) ربات را <b>ادمین همه‌ی کانال‌ها</b> کن؛ بدون ادمین بودن، بررسی عضویت کار نمی‌کند. ۳) بعد از ثبت توکن، مدیریت کامل داخل خود ربات است: به ربات برو و <span dir="ltr">/admin</span> را بزن تا با دکمه‌های اینلاین کانال‌ها و تنظیمات عضویت را مدیریت کنی.
 </div>
 <div id="adminBotInfo"></div>
 <input id="adminToken" placeholder="توکن ربات تلگرام" dir="ltr" autocomplete="off">
 <button id="adminTokenBtn" class="goldBtn">ذخیره توکن ربات</button>
-<input id="adminChannel" placeholder="آیدی کانال، مثل @mychannel" dir="ltr" autocomplete="off">
-<button id="adminChannelBtn" class="goldBtn">افزودن کانال</button>
-<div id="adminChannels"></div>
-<input id="adminNewPass" type="password" placeholder="رمز تازه پنل (اختیاری)" autocomplete="new-password">
-<button id="adminPassBtn" class="ghostBtn">تغییر رمز پنل</button>
+<div class="guide">مدیریت کانال‌ها و تنظیمات عضویت داخل ربات تلگرام است؛ بعد از ثبت توکن، به ربات برو و <span dir="ltr">/admin</span> را بزن.</div>
 </div>
 <div id="adminMsg"></div>
 <button id="adminClose" class="ghostBtn">بستن</button>
@@ -583,13 +579,13 @@ function gateTexts(){
        waiting:"منتظر تأیید رباتیم… در تلگرام روی Start بزن.",
        notmember:"هنوز عضو همه‌ی کانال‌ها نیستی؛ عضو شو تا خودکار بررسی شود.",
        expired:"مهلت بررسی تمام شد؛ دوباره دکمه را بزن.",ok:"✅ عضویت تأیید شد!",
-       admin:"⚙️ پنل مدیریت"}
+       admin:"⚙️ راه‌اندازی ربات"}
     :{title:"Channel membership required",text:"Join these channels first, then tap the check button:",
        join:"Join",bot:"Verify with Telegram bot",back:"Back",
        waiting:"Waiting for the bot… tap Start in Telegram.",
        notmember:"You are not a member of all channels yet; join and it re-checks automatically.",
        expired:"Verification timed out; tap the button again.",ok:"✅ Membership verified!",
-       admin:"⚙️ Admin panel"};
+       admin:"⚙️ Bot setup"};
 }
 async function gateThenName(room){
   let gate=null;
@@ -671,23 +667,8 @@ async function renderAdminState(){
   document.getElementById("adminPanel").style.display="block";
   const d=r.data;
   document.getElementById("adminBotInfo").textContent=d.hasToken
-    ?("ربات: @"+d.botUsername+(d.enabled?" — عضویت اجباری فعال است ✅":" — هنوز کانالی ثبت نشده"))
+    ?("ربات: @"+d.botUsername+(d.enabled?" — عضویت اجباری فعال است ✅":" — مدیریت کانال‌ها داخل ربات با /admin است"))
     :"هنوز توکن ربات ثبت نشده.";
-  const box=document.getElementById("adminChannels");box.innerHTML="";
-  for(const ch of d.channels||[]){
-    const row=document.createElement("div");row.className="chanRow";
-    const name=document.createElement("span");name.className="grow";
-    name.textContent=ch.title+(ch.username?" (@"+ch.username+")":"")+
-      (ch.botIsAdmin?"":" ⚠️ ربات ادمین نیست");
-    row.appendChild(name);
-    const del=document.createElement("button");del.className="del";del.textContent="حذف";
-    del.onclick=async()=>{
-      await adminFetch("/api/admin/channels",{method:"DELETE",
-        body:JSON.stringify({chatId:ch.chatId})});
-      adminMsg("کانال حذف شد.");renderAdminState();
-    };
-    row.appendChild(del);box.appendChild(row);
-  }
 }
 function showAdminAuth(){
   document.getElementById("adminAuth").style.display="block";
@@ -700,8 +681,8 @@ async function openAdmin(){
   try{gate=(await apiFetch("/api/gate")).data;}catch(e){}
   const configured=gate&&gate.configured;
   document.getElementById("adminAuthGuide").textContent=configured
-    ?"رمز پنل مدیریت را وارد کن."
-    :"راه‌اندازی اولیه: یک رمز برای پنل مدیریت انتخاب کن (حداقل ۶ حرف). این رمز را فقط خودت بدان.";
+    ?"رمز راه‌اندازی را وارد کن."
+    :"راه‌اندازی اولیه: یک رمز انتخاب کن (حداقل ۶ حرف). این رمز را فقط خودت بدان.";
   document.getElementById("adminLoginBtn").textContent=configured?"ورود":"ساخت رمز و ورود";
   document.getElementById("adminLoginBtn").dataset.setup=configured?"":"1";
   if(adminSession)renderAdminState();else showAdminAuth();
@@ -734,36 +715,11 @@ document.getElementById("adminTokenBtn").onclick=async()=>{
     {method:"POST",body:JSON.stringify({token})});
   if(r.status===200){
     document.getElementById("adminToken").value="";
-    adminMsg("ربات @"+r.data.botUsername+" وصل شد."+
+    adminMsg("ربات @"+r.data.botUsername+" وصل شد. حالا به ربات برو و /admin را بزن."+
       (r.data.webhook?"":" هشدار وب‌هوک: "+(r.data.webhookError||"")));
     renderAdminState();
   }else adminMsg("خطا: "+(r.data.error||r.status));
 };
-document.getElementById("adminChannelBtn").onclick=async()=>{
-  const channel=document.getElementById("adminChannel").value.trim();
-  if(!channel){adminMsg("آیدی کانال را وارد کن.");return;}
-  adminMsg("در حال بررسی کانال…");
-  const r=await adminFetch("/api/admin/channels",
-    {method:"POST",body:JSON.stringify({channel})});
-  if(r.status===200){
-    document.getElementById("adminChannel").value="";
-    adminMsg(r.data.warning||"کانال اضافه شد ✅");
-    renderAdminState();
-  }else adminMsg("خطا: "+(r.data.error||r.status));
-};
-document.getElementById("adminPassBtn").onclick=async()=>{
-  const pw=document.getElementById("adminNewPass").value;
-  if(!pw){adminMsg("رمز تازه را وارد کن.");return;}
-  const r=await adminFetch("/api/admin/password",
-    {method:"POST",body:JSON.stringify({password:pw})});
-  if(r.status===200){
-    adminSession=r.data.session;
-    try{sessionStorage.setItem("morris-admin-session",adminSession);}catch(e){}
-    document.getElementById("adminNewPass").value="";
-    adminMsg("رمز پنل عوض شد ✅");
-  }else adminMsg("خطا: "+(r.data.error||r.status));
-};
-
 reset();
 const startRoom=new URLSearchParams(location.search).get("room");
 if(startRoom&&/^[A-Za-z0-9]{4,12}$/.test(startRoom))gateThenName(startRoom.toUpperCase());
