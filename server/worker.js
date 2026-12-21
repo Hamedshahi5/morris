@@ -143,6 +143,7 @@ const ADMIN_ID=8001036981;
 // verified user, never returned to whoever polls the auth code, so a
 // leaked/forwarded code cannot be redeemed by someone else.
 async function issuePlay(cfg,uid,room){
+  statsOf(cfg).playLinks++;
   const play=randToken(24);
   cfg.playTokens[await sha256hex(play)]=
     {exp:Date.now()+2*3600*1000,uid,ver:cfg.gateVersion||1};
@@ -182,8 +183,26 @@ function mainKeyboard(){
     [{text:"📋 فهرست کانال‌ها",callback_data:"adm:list"},
      {text:"➕ افزودن کانال",callback_data:"adm:add"}],
     [{text:"⚙️ تنظیمات عضویت",callback_data:"adm:settings"},
-     {text:"🔄 تازه‌سازی",callback_data:"adm:home"}],
+     {text:"📊 آمار",callback_data:"adm:stats"}],
     [{text:"🎲 منوی اصلی بازی",callback_data:"menu:home"}]]};
+}
+function statsOf(cfg){
+  if(!cfg.stats)cfg.stats={users:{},starts:0,onlineRooms:0,playLinks:0,since:Date.now()};
+  return cfg.stats;
+}
+function noteUser(cfg,uid){
+  if(!uid)return;const st=statsOf(cfg);
+  if(!st.users[uid])st.users[uid]=Date.now();
+}
+function statsText(cfg){
+  const st=statsOf(cfg);
+  const since=new Date(st.since).toLocaleDateString("fa-IR");
+  return "📊 آمار ربات و بازی\n\n"+
+    "👥 کاربران ربات: "+Object.keys(st.users).length+" نفر\n"+
+    "▶️ دفعات ورود به ربات (/start): "+st.starts+"\n"+
+    "🌐 اتاق آنلاین ساخته‌شده: "+st.onlineRooms+"\n"+
+    "🎲 لینک ورود به بازی صادرشده: "+st.playLinks+"\n\n"+
+    "شمارش از "+since+" شروع شده؛ ورودهای قبل از آن ثبت نشده‌اند.";
 }
 function listText(cfg){
   if(!(cfg.channels||[]).length)return "📋 هنوز کانالی ثبت نشده.\nبا دکمه‌ی «افزودن کانال» اولین کانال را اضافه کن.";
@@ -386,6 +405,7 @@ export class GameRoom {
       this.cfg.rates=this.cfg.rates||{};
       this.cfg.memberCache=this.cfg.memberCache||{};
       this.cfg.inviteRooms=this.cfg.inviteRooms||{};
+      if(!this.cfg.stats)this.cfg.stats={users:{},starts:0,onlineRooms:0,playLinks:0,since:Date.now()};
       this.cfg.seenUpdates=this.cfg.seenUpdates||[];
       if(!this.cfg.gateVersion)this.cfg.gateVersion=1;
     }
@@ -558,6 +578,7 @@ export class GameRoom {
       };
       // Inline-button panel callbacks (admin only).
       const cb=upd.callback_query;
+      if(cb&&cb.from)noteUser(cfg,cb.from.id);
       if(cb&&cb.from&&cb.message){
         if(!rateOk(cfg,"cb:"+cb.from.id,60,60000)){
           await this.saveCfg();
@@ -609,7 +630,7 @@ export class GameRoom {
               {callback_query_id:cb.id,text:"ساخت اتاق زیاد شد؛ کمی بعد دوباره تلاش کن.",show_alert:true});
             return jsonResp({ok:true});
           }
-          const room=newRoomCode();
+          const room=newRoomCode();statsOf(cfg).onlineRooms++;
           cfg.inviteRooms[room]={uid:cb.from.id,exp:Date.now()+24*3600*1000};
           for(const k of Object.keys(cfg.inviteRooms))
             if(cfg.inviteRooms[k].exp<Date.now())delete cfg.inviteRooms[k];
@@ -659,6 +680,9 @@ export class GameRoom {
           await showPanel(chatId,messageId,
             (cfg.channels.length<before?"کانال حذف شد ✅\n\n":"")+
             listText(cfg),listKeyboard(cfg));
+        }else if(data==="adm:stats"){
+          cfg.adminAwait=null;await this.saveCfg();
+          await showPanel(chatId,messageId,statsText(cfg),mainKeyboard());
         }else if(data==="adm:settings"){
           await showPanel(chatId,messageId,settingsText(cfg),settingsKeyboard(cfg));
         }else if(data==="adm:toggle"){
@@ -670,6 +694,7 @@ export class GameRoom {
         return jsonResp({ok:true});
       }
       const msg=upd.message;
+      if(msg&&msg.from)noteUser(cfg,msg.from.id);
       if(msg&&msg.from&&msg.chat&&typeof msg.text==="string"){
         const textIn=msg.text.trim();
         const isAdmin=msg.from.id===ADMIN_ID&&msg.chat.type==="private";
@@ -693,6 +718,7 @@ export class GameRoom {
           return jsonResp({ok:true});
         }
         const m=textIn.match(/^\/(?:start|menu)(?:\s+([A-Za-z0-9]{4,16}))?/);
+        if(m&&msg.chat.type==="private")statsOf(cfg).starts++;
         if(m&&msg.chat.type!=="private"){
           await send(msg.chat.id,"برای بازی، در چت خصوصی ربات /start را بزن 🎲");
           return jsonResp({ok:true});
