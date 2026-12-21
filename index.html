@@ -27,24 +27,24 @@ h1{margin:6px 0 2px;font-size:clamp(26px,6vw,40px);color:var(--gold2);letter-spa
 button{background:var(--panel);color:var(--text);border:1px solid #3a3524;border-radius:999px;padding:9px 16px;font:inherit;cursor:pointer}
 button:hover{border-color:var(--gold)}button.on{background:var(--gold);color:#171204;font-weight:700;border-color:var(--gold)}
 #status{box-sizing:border-box;background:var(--panel);border:1px solid #3a3524;border-radius:14px;padding:12px 18px;min-height:48px;display:flex;align-items:center;justify-content:center;text-align:center;max-width:560px;width:100%;margin-bottom:14px;font-size:17px}
-#board{width:min(92vw,560px);height:auto;touch-action:manipulation;cursor:pointer}
+#board{width:min(92vw,560px);height:auto;touch-action:manipulation;cursor:pointer;background:radial-gradient(circle at 50% 45%,#23232c,#141419 75%);border:1px solid #3a3524;border-radius:20px;padding:6px}
 #board .line,#board .spot,#board .piece,#board .coinCore{pointer-events:none}
-.line{stroke:#8a7a45;stroke-width:2.2;fill:none}
-.spot{fill:#1d1d23;stroke:var(--gold);stroke-width:1.6;cursor:pointer}
+.line{stroke:#b39b55;stroke-width:2.4;fill:none}
+.spot{fill:#2b2b34;stroke:var(--gold);stroke-width:1.8;cursor:pointer}
 .spot.hint{fill:#4a3d12;stroke:var(--gold2);stroke-width:2.6}
 .piece{cursor:pointer;stroke-width:2}
-.p1{fill:var(--gold);stroke:#fff0b8}.p2{fill:#26262e;stroke:var(--gold)}.coinCore{pointer-events:none}.coinCore1{fill:#111}.coinCore2{fill:var(--gold)}
+.p1{fill:var(--gold);stroke:#fff0b8}.p2{fill:#565664;stroke:#f0e6c8;stroke-width:2.6}.coinCore{pointer-events:none}.coinCore1{fill:#111}.coinCore2{fill:#14141a;stroke:var(--gold);stroke-width:2}
 .sel{stroke:#fff;stroke-width:3.4}.removable{stroke:#ff6b5e;stroke-width:3.4}
 .score{display:flex;gap:22px;color:var(--muted);margin-top:12px;flex-wrap:wrap;justify-content:center}
 .score b{color:var(--text)} .dot{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;margin-inline-end:5px}
 footer{color:#6f6a5c;margin-top:22px;font-size:13px;text-align:center}
-.helpBtn{position:fixed;top:14px;inset-inline-end:14px;width:56px;height:56px;border-radius:50%;background:linear-gradient(145deg,#f3d27a,#d4af37 55%,#a97f1f);border:2px solid #f3d27a;box-shadow:0 4px 16px rgba(212,175,55,.45);cursor:pointer;z-index:20;display:flex;align-items:center;justify-content:center;padding:0}#resetBtn{position:fixed;bottom:18px;inset-inline-start:18px;z-index:20;background:var(--gold);color:#111;border:0;border-radius:999px;padding:14px 22px;font-weight:800;font-size:16px;cursor:pointer;box-shadow:0 6px 24px rgba(0,0,0,.5)}
+.helpBtn{position:fixed;top:14px;inset-inline-end:14px;width:56px;height:56px;border-radius:50%;background:linear-gradient(145deg,#f3d27a,#d4af37 55%,#a97f1f);border:2px solid #f3d27a;box-shadow:0 4px 16px rgba(212,175,55,.45);cursor:pointer;z-index:20;display:flex;align-items:center;justify-content:center;padding:0}#statusRow{display:flex;gap:8px;align-items:stretch;max-width:560px;width:100%;margin-bottom:14px}#statusRow #status{margin-bottom:0;flex:1}#resetBtn{flex:none;width:52px;border-radius:14px;background:var(--gold);color:#111;border:0;font-size:24px;font-weight:800;cursor:pointer;box-shadow:0 4px 16px rgba(212,175,55,.35);display:flex;align-items:center;justify-content:center;padding:0}#resetBtn:active{transform:scale(.94)}#resetBtn.waiting{opacity:.55}#resetBtn.accept{width:auto;padding:0 14px;font-size:15px;animation:pulseGold 1.2s ease-in-out infinite}@keyframes pulseGold{50%{box-shadow:0 0 0 6px rgba(212,175,55,.25)}}
 #chatBox{display:none;width:min(92vw,560px);margin-top:12px;background:var(--panel);border:1px solid #3a3524;border-radius:16px;padding:10px}
 #chatLog{max-height:180px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:4px}
 .chatMsg{max-width:82%;padding:8px 12px;border-radius:14px;line-height:1.6;word-break:break-word}
 .chatMsg.me{align-self:flex-start;background:var(--gold);color:#171204}
 .chatMsg.them{align-self:flex-end;background:#26262e;color:var(--text)}
-.chatMsg b{display:block;font-size:11px;opacity:.75}
+.chatMsg b{display:block;font-size:11px}.chatMsg.me b{color:#7a4d00}.chatMsg.them b{color:var(--gold2)}
 #chatRow{display:flex;gap:8px;margin-top:8px}
 #chatInput{flex:1;font-size:16px;background:#0f0f12;color:var(--text);border:1px solid #3a3524;border-radius:999px;padding:11px 16px;font-family:inherit}
 #typingLine{min-height:20px;color:var(--muted);font-size:13px;padding:2px 6px}
@@ -61,12 +61,11 @@ body.onlineStarted #chatBox{display:block}
 
 body.onlineStarted{padding-bottom:calc(96px + var(--kb))}
 body.onlineStarted #chatRow{position:fixed;bottom:calc(14px + var(--kb));transition:bottom .18s ease;left:50%;transform:translateX(-50%);width:min(94vw,560px);z-index:22;background:rgba(21,21,26,.92);backdrop-filter:blur(10px);border:1px solid #3a3524;border-radius:999px;padding:6px;margin:0;box-shadow:0 8px 28px rgba(0,0,0,.55)}
-body.onlineStarted #resetBtn{bottom:calc(86px + var(--kb));transition:bottom .18s ease}
 #danmakuLayer{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:24}
 .danmaku{position:absolute;top:18%;left:100%;white-space:nowrap;max-width:86vw;overflow:hidden;text-overflow:ellipsis;padding:9px 16px;border-radius:999px;font-weight:800;box-shadow:0 6px 22px rgba(0,0,0,.5);animation:danmakuFly 6.5s linear forwards}
 .danmaku.me{background:var(--gold);color:#171204}
 .danmaku.them{background:rgba(38,38,46,.94);color:var(--text);border:1px solid var(--gold)}
-.danmaku b{opacity:.75;font-size:12px;margin-inline-end:6px}
+.danmaku{direction:rtl;unicode-bidi:isolate}.danmaku b{font-size:12px;margin-inline-end:8px;unicode-bidi:isolate}.danmaku.me b{color:#7a4d00}.danmaku.them b{color:var(--gold2)}.danmaku span{unicode-bidi:isolate}
 @keyframes danmakuFly{0%{transform:translateX(0);opacity:0}6%{opacity:1}88%{opacity:1}100%{transform:translateX(calc(-100vw - 100%));opacity:0}}
 @media (prefers-reduced-motion:reduce){.danmaku{animation-duration:0.01s}}
 
@@ -83,21 +82,18 @@ body.onlineStarted #resetBtn{bottom:calc(86px + var(--kb));transition:bottom .18
 .guide{color:var(--muted);font-size:14px;background:#0f0f12;border:1px dashed #3a3524;border-radius:12px;padding:10px 14px;margin:10px 0}
 .guide b{color:var(--gold2)}
 #gateMsg{text-align:center;min-height:24px;color:var(--gold2)}
-.soundBtn::after{content:"";position:absolute;bottom:5px;inset-inline-end:5px;width:11px;height:11px;border-radius:50%;background:transparent;border:2px solid rgba(26,22,8,.55)}
-.soundBtn.vibOn::after{background:#1a1608;border-color:#fff0b8}
 .soundBtn{position:fixed;top:14px;inset-inline-end:82px;width:56px;height:56px;border-radius:50%;background:linear-gradient(145deg,#f3d27a,#d4af37 55%,#a97f1f);border:2px solid #f3d27a;box-shadow:0 4px 16px rgba(212,175,55,.45);cursor:pointer;z-index:20;display:flex;align-items:center;justify-content:center;padding:0}</style>
 </head>
 <body>
 <h1 id="title">دوز نه‌تایی</h1>
 <div class="sub" id="subtitle">سه مهره در یک ردیف بچین و مهره‌ی حریف را حذف کن</div>
 <button id="langBtn" style="margin-bottom:14px">English</button>
-<button id="resetBtn"></button>
 <button id="retryBtn"></button>
-<div id="status"></div>
+<div id="statusRow"><div id="status"></div><button id="resetBtn" aria-label="شروع دوباره" title="شروع دوباره">↻</button></div>
 <svg id="board" viewBox="0 0 700 700" role="img" aria-label="Nine Men's Morris board"></svg>
 <div class="score">
   <span><span class="dot" style="background:var(--gold)"></span><span id="name1"></span>: <b id="count1"></b></span>
-  <span><span class="dot" style="background:#26262e;border:1px solid #cfc7ae"></span><span id="name2"></span>: <b id="count2"></b></span>
+  <span><span class="dot" style="background:#565664;border:1px solid #f0e6c8"></span><span id="name2"></span>: <b id="count2"></b></span>
 </div>
 <div id="chatBox">
   <div id="chatLog"></div>
@@ -327,7 +323,7 @@ function render(){
   document.body.classList.toggle("onlineStarted",online);
   document.body.classList.toggle("waitingOpp",online&&!oppJoined);document.body.classList.toggle("connFailed",online&&connFailed);
   const t=T[lang];document.documentElement.lang=lang;document.documentElement.dir=t.dir;
-  document.getElementById("title").textContent=t.title;document.getElementById("subtitle").textContent=t.sub;resetBtn.textContent=(online&&myPlayer&&resetReqBy&&resetReqBy!==myPlayer)?t.resetAccept:t.reset;langBtn.textContent=lang==="fa"?"English":"فارسی";foot.textContent=t.foot;
+  document.getElementById("title").textContent=t.title;document.getElementById("subtitle").textContent=t.sub;{const acc=online&&myPlayer&&resetReqBy&&resetReqBy!==myPlayer;resetBtn.textContent=acc?"✓ "+t.resetAccept:"↻";resetBtn.classList.toggle("accept",!!acc);resetBtn.classList.toggle("waiting",!!(online&&resetReqBy&&resetReqBy===myPlayer));resetBtn.title=acc?t.resetAccept:t.reset;resetBtn.setAttribute("aria-label",resetBtn.title);}langBtn.textContent=lang==="fa"?"English":"فارسی";foot.textContent=t.foot;
   document.getElementById("leaveBtn").textContent=t.leave;
   document.getElementById("chatInput").placeholder=t.chatPh;
   document.getElementById("chatSend").textContent=t.send;
@@ -496,7 +492,7 @@ function spawnDanmaku(entry){
   d.style.top=(12+(danmakuLane++%4)*9)+"%";
   const b=document.createElement("b");
   b.textContent=entry.name||(entry.from===myPlayer?myName:oppName)||"";
-  d.appendChild(b);d.appendChild(document.createTextNode(entry.text));
+  const sp=document.createElement("span");sp.textContent=entry.text;d.appendChild(b);d.appendChild(sp);
   layer.appendChild(d);
   setTimeout(()=>d.remove(),6800);
   while(layer.children.length>8)layer.firstChild.remove();
@@ -590,7 +586,7 @@ document.getElementById("nameCancel").onclick=cancelName;
 document.getElementById("nameModal").onclick=e=>{if(e.target.id==="nameModal")cancelName();};
 document.getElementById("nameInput").addEventListener("keydown",e=>{if(e.key==="Enter")document.getElementById("nameOk").click();});
 document.getElementById("retryBtn").onclick=()=>{if(!connFailed)return;connFailed=false;preWelcomeFails=0;reconnectDelay=1000;connectOnline();render();};
-resetBtn.onclick=()=>{if(online){if(ws&&ws.readyState===1)ws.send(JSON.stringify({type:"reset"}));}else reset();};
+let resetSentAt=0;resetBtn.onclick=()=>{if(!online){reset();return;}if(resetReqBy&&resetReqBy===myPlayer&&Date.now()-resetSentAt<3000)return;resetSentAt=Date.now();if(ws&&ws.readyState===1){ws.send(JSON.stringify({type:"reset"}));if(!resetReqBy){resetReqBy=myPlayer;render();}}else{reconnectDelay=1000;connectOnline();}};
 langBtn.onclick=()=>{lang=lang==="fa"?"en":"fa";storeSet("morris-lang",lang);render();renderInvite();renderTyping();};
 renderSoundBtn();
 (function(){
