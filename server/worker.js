@@ -47,6 +47,26 @@ function applyClick(g,player,i){
   return false;
 }
 
+// ---- Fair colours ----
+// Seat 1 is gold and moves first. The room creator used to always take
+// seat 1, so the same person was gold every game. Now the first player
+// into an empty room gets a random seat, and a rematch (restart after a
+// game was actually played) swaps the seats, so gold alternates.
+function randomSeat(){
+  const b=new Uint8Array(1);crypto.getRandomValues(b);
+  return (b[0]&1)?1:2;
+}
+function swapSeatData(data){
+  for(const key of ["tokens","names","seatSid"]){
+    const old=data[key]||{};const next={};
+    if(old[2]!==undefined)next[1]=old[2];
+    if(old[1]!==undefined)next[2]=old[1];
+    data[key]=next;
+  }
+  for(const e of (data.chat||[]))if(e&&(e.from===1||e.from===2))e.from=3-e.from;
+  if(data.resetReq&&(data.resetReq.by===1||data.resetReq.by===2))
+    data.resetReq.by=3-data.resetReq.by;
+}
 
 // ---- Mandatory Telegram channel membership + admin panel ----
 // Config lives in a dedicated DO instance ("__config__") using this same
@@ -423,18 +443,20 @@ export class GameRoom {
     if(!this.data){
       this.data=await this.state.storage.get("data")||
         {game:freshGame(),tokens:{},names:{},chat:[],seatSid:{},resetReq:null,
-         createdAt:Date.now(),lastActivity:Date.now(),joinFails:[]};
+         createdAt:Date.now(),lastActivity:Date.now(),joinFails:[],everPaired:false};
       this.data.names=this.data.names||{}; this.data.chat=this.data.chat||[];
       this.data.seatSid=this.data.seatSid||{};
       if(this.data.resetReq===undefined)this.data.resetReq=null;
       if(!this.data.createdAt)this.data.createdAt=Date.now();
       if(!this.data.lastActivity)this.data.lastActivity=Date.now();
       this.data.joinFails=this.data.joinFails||[];
+      if(this.data.everPaired===undefined)
+        this.data.everPaired=!!(this.data.tokens[1]&&this.data.tokens[2]);
       // Idle rooms expire so seats/chat do not live forever and a room
       // code can be reused safely later.
       if(Date.now()-this.data.lastActivity>7*24*3600*1000){
         this.data={game:freshGame(),tokens:{},names:{},chat:[],seatSid:{},
-          resetReq:null,createdAt:Date.now(),lastActivity:Date.now(),joinFails:[]};
+          resetReq:null,createdAt:Date.now(),lastActivity:Date.now(),joinFails:[],everPaired:false};
         await this.save();
       }
     }
@@ -453,6 +475,27 @@ export class GameRoom {
   broadcast(exclude){
     const msg=JSON.stringify({type:"state",...this.publicState(exclude)});
     for(const ws of this.state.getWebSockets()){if(exclude&&ws===exclude)continue;try{ws.send(msg);}catch(e){}}
+  }
+  // Swap gold/black between the two seated players and tell each socket
+  // its new seat (clients only learn their seat from "welcome").
+  swapSeats(){
+    swapSeatData(this.data);
+    for(const ws of this.state.getWebSockets()){
+      const a=ws.deserializeAttachment();
+      if(a&&(a.player===1||a.player===2)){
+        a.player=3-a.player;
+        try{ws.serializeAttachment(a);}catch(e){}
+      }
+    }
+  }
+  welcomeAll(swapped){
+    const state=this.publicState();
+    for(const ws of this.state.getWebSockets()){
+      const a=ws.deserializeAttachment();
+      if(a&&(a.player===1||a.player===2)){
+        try{ws.send(JSON.stringify({type:"welcome",you:a.player,swapped:!!swapped,...state}));}catch(e){}
+      }
+    }
   }
 
   async loadCfg(){
@@ -965,11 +1008,15 @@ export class GameRoom {
       this.data.tokens={};this.data.names={};this.data.seatSid={};
       this.data.game=freshGame();this.data.chat=[];this.data.resetReq=null;
     }
-    let player=0;
+    let player=0;let newPairing=false;
     if(this.data.tokens[1]===token)player=1;
     else if(this.data.tokens[2]===token)player=2;
-    else if(!this.data.tokens[1]){player=1;this.data.tokens[1]=token;}
-    else if(!this.data.tokens[2]){player=2;this.data.tokens[2]=token;}
+    else if(!this.data.tokens[1]&&!this.data.tokens[2]){
+      // First into an empty room: random colour, creator is not always gold.
+      player=randomSeat();this.data.tokens[player]=token;
+    }
+    else if(!this.data.tokens[1]){player=1;this.data.tokens[1]=token;newPairing=true;}
+    else if(!this.data.tokens[2]){player=2;this.data.tokens[2]=token;newPairing=true;}
     else{
       const now=Date.now();
       this.data.joinFails=(this.data.joinFails||[]).filter(t=>now-t<600000);
@@ -982,6 +1029,16 @@ export class GameRoom {
     // leave) invalidates older tabs, which can no longer act.
     const sid=randToken(12);
     this.data.seatSid[player]=sid;
+    // A fresh pairing in a room that already hosted a pair (someone left
+    // and a new opponent arrived): flip a coin for colours so the player
+    // who stayed is not gold forever. The board is fresh after a leave.
+    let flipped=false;
+    if(newPairing&&this.data.everPaired
+       &&!this.data.game.board.some(v=>v!==0)&&!this.data.game.winner
+       &&randomSeat()===1){
+      this.swapSeats();player=3-player;flipped=true;
+    }
+    if(this.data.tokens[1]&&this.data.tokens[2])this.data.everPaired=true;
     this.touch();
     await this.save();
     const pair=new WebSocketPair();
@@ -993,8 +1050,11 @@ export class GameRoom {
       const oa=other.deserializeAttachment();
       if(oa&&oa.player===player){try{other.close(4001,"replaced");}catch(e){}}
     }
-    server.send(JSON.stringify({type:"welcome",you:player,...this.publicState()}));
-    this.broadcast();
+    if(flipped)this.welcomeAll(true);
+    else{
+      server.send(JSON.stringify({type:"welcome",you:player,...this.publicState()}));
+      this.broadcast();
+    }
     return new Response(null,{status:101,webSocket:client});
   }
   async webSocketMessage(ws,raw){
@@ -1068,17 +1128,22 @@ export class GameRoom {
       const fresh=!g.board.some(v=>v!==0);
       const opponentPresent=!!this.data.tokens[3-a.player];
       const req=this.data.resetReq;
+      let swapped=false;
       if(fresh||g.winner||!opponentPresent||(req&&req.by===3-a.player)){
         // No game to protect, game over, alone, or the opponent asked
         // and this click is the acceptance.
+        const played=g.board.some(v=>v!==0)||!!g.winner;
         this.data.game=freshGame();this.data.resetReq=null;
+        // Rematch: gold changes hands, so the starter alternates.
+        if(played&&opponentPresent){this.swapSeats();swapped=true;}
       }else if(req&&req.by===a.player){
         return; // already waiting for the opponent
       }else{
         this.data.resetReq={by:a.player,at:now};
       }
       this.touch();
-      await this.save();this.broadcast();
+      await this.save();
+      if(swapped)this.welcomeAll(true);else this.broadcast();
     }
   }
   async webSocketClose(ws){await this.load();this.broadcast(ws);}
@@ -1111,7 +1176,7 @@ export default {
   }
 };
 
-export { applyClick, freshGame, normalizeChannelInput, gateEnabled,
+export { applyClick, freshGame, randomSeat, swapSeatData, normalizeChannelInput, gateEnabled,
   panelText, mainKeyboard, listKeyboard, settingsKeyboard, ADMIN_ID,
   memberKeyboard, memberText, checkMembership, menuText, menuKeyboard, GAME_URL,
   newRoomCode, roomLink, inviteText, inviteKeyboard, invitePanelText, inlineInviteResult,
