@@ -3,19 +3,32 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
-<title>دوز نه‌تایی | Nine Men's Morris</title>
-<meta name="description" content="دوز نه‌تایی آنلاین؛ با لینک دعوت با دوستت بازی کن، یا با هوش مصنوعی تمرین کن. Nine Men's Morris online.">
+<title>دوز نه‌تایی آنلاین رایگان (آسیاب) | Nine Men's Morris — بازی دونفره و با هوش مصنوعی</title>
+<meta name="description" content="بازی دوز نه‌تایی (آسیاب) رایگان و بدون نصب: آنلاین دونفره با دوستت از ربات تلگرام @MorrisGameBot، دونفره روی یک گوشی، یا با هوش مصنوعی در سه سطح. Play Nine Men's Morris free online.">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<meta name="keywords" content="دوز نه تایی, آسیاب, بازی دوز آنلاین, بازی دونفره, Nine Mens Morris, Morris game, telegram game">
+<meta name="author" content="Hamed Shahi">
+<link rel="canonical" href="https://hamedshahi5.github.io/morris/">
 <meta name="theme-color" content="#0b0b0d">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="morris-version" content="2026-12-22-ai-levels">
+<meta name="morris-version" content="2026-12-22-invite-share">
 <meta property="og:type" content="website">
-<meta property="og:title" content="دوز نه‌تایی | Nine Men's Morris">
-<meta property="og:description" content="آنلاین با دوستت بازی کن؛ لینک دعوت بفرست و شروع کنید.">
+<meta property="og:title" content="دوز نه‌تایی (آسیاب) | Nine Men's Morris">
+<meta property="og:description" content="رایگان و بدون نصب: آنلاین با دوستت از ربات تلگرام، دونفره روی یک گوشی یا با هوش مصنوعی.">
+<meta property="og:locale" content="fa_IR">
+<meta property="og:site_name" content="دوز نه‌تایی">
 <meta property="og:url" content="https://hamedshahi5.github.io/morris/">
 <meta property="og:image" content="https://hamedshahi5.github.io/morris/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="پوستر بازی دوز نه‌تایی (آسیاب)">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="دوز نه‌تایی (آسیاب) | Nine Men's Morris">
+<meta name="twitter:description" content="رایگان و بدون نصب: آنلاین با دوستت، دونفره روی یک گوشی یا با هوش مصنوعی. @MorrisGameBot">
+<meta name="twitter:image" content="https://hamedshahi5.github.io/morris/og.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"دوز نه‌تایی (آسیاب)","alternateName":"Nine Men's Morris","url":"https://hamedshahi5.github.io/morris/","image":"https://hamedshahi5.github.io/morris/og.png","description":"بازی دوز نه‌تایی آنلاین رایگان: دونفره با دوست در تلگرام، دونفره روی یک گوشی و بازی با هوش مصنوعی.","inLanguage":["fa","en"],"genre":"Board game","gamePlatform":["Telegram","Web browser"],"playMode":["MultiPlayer","SinglePlayer"],"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Hamed Shahi","url":"https://github.com/Hamedshahi5"},"sameAs":["https://t.me/MorrisGameBot","https://hamedshahi5.github.io/morris-site/","https://github.com/Hamedshahi5/morris"]}</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23d4af37' stroke='%23f3d97b' stroke-width='6'/%3E%3Ccircle cx='50' cy='50' r='20' fill='%23111'/%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="og.png">
 <style>
@@ -49,9 +62,10 @@ footer{color:#6f6a5c;margin-top:22px;font-size:13px;text-align:center}
 #chatInput{flex:1;font-size:16px;background:#0f0f12;color:var(--text);border:1px solid #3a3524;border-radius:999px;padding:11px 16px;font-family:inherit}
 #typingLine{min-height:20px;color:var(--muted);font-size:13px;padding:2px 6px}
 #newMsgBtn{display:none;width:100%;margin-top:6px;background:var(--gold);color:#111;font-weight:800}
-body.onlineStarted h1,body.onlineStarted .sub,body.onlineStarted .bar,body.onlineStarted footer,body.onlineStarted #invite{display:none!important}
+body.onlineStarted h1,body.onlineStarted .sub,body.onlineStarted .bar,body.onlineStarted footer,body.onlineStarted #invite,body.onlineStarted #seoLinks{display:none!important}
 body.onlineStarted{padding-top:86px}
 body.onlineStarted #board{width:min(92vw,480px)}
+#inviteBtn{display:none;width:min(92vw,560px);background:linear-gradient(145deg,#f3d27a,#d4af37 55%,#a97f1f);color:#171204;border:0;border-radius:14px;padding:13px 18px;font-weight:800;font-size:16px;margin-bottom:14px;cursor:pointer;box-shadow:0 4px 16px rgba(212,175,55,.35)}#inviteBtn:active{transform:scale(.98)}
 #retryBtn{display:none;background:var(--gold);color:#171204;font-weight:800;border:0;border-radius:999px;padding:12px 22px;margin-bottom:14px;cursor:pointer}body.connFailed #retryBtn{display:block}
 #leaveBtn{display:none;position:fixed;top:14px;inset-inline-start:14px;z-index:20;background:#26262e;color:var(--text);border:1px solid var(--gold);border-radius:999px;padding:14px 20px;font-weight:800;cursor:pointer}
 body.onlineStarted #leaveBtn{display:block}
@@ -93,6 +107,7 @@ body.onlineStarted #chatRow{position:fixed;bottom:calc(14px + var(--kb));transit
 <button id="retryBtn"></button>
 <div id="aiLevelBar"><span class="lvlLabel" id="lvlLabel"></span><button id="lvlEasy"></button><button id="lvlMedium"></button><button id="lvlHard"></button></div>
 <div id="statusRow"><div id="status"></div><button id="resetBtn" aria-label="شروع دوباره" title="شروع دوباره">↻</button></div>
+<button id="inviteBtn"></button>
 <svg id="board" viewBox="0 0 700 700" role="img" aria-label="Nine Men's Morris board"></svg>
 <div class="score">
   <span><span class="dot" style="background:var(--gold)"></span><span id="name1"></span>: <b id="count1"></b></span>
@@ -124,6 +139,7 @@ body.onlineStarted #chatRow{position:fixed;bottom:calc(14px + var(--kb));transit
 <div id="checkingOverlay">⏳ در حال بررسی…</div>
 <button class="soundBtn" id="soundBtn" aria-label="صدا"></button>
 <footer id="foot"></footer>
+<nav id="seoLinks" style="margin-top:8px;font-size:13px;text-align:center"><a href="https://hamedshahi5.github.io/morris-site/" style="color:#d4af37">معرفی و قوانین دوز نه‌تایی</a> · <a href="https://t.me/MorrisGameBot" style="color:#d4af37">ربات بازی در تلگرام @MorrisGameBot</a> · <a href="https://github.com/Hamedshahi5/morris" style="color:#d4af37">گیت‌هاب</a></nav>
 <script>
 "use strict";
 const POS=[[0,0],[3,0],[6,0],[1,1],[3,1],[5,1],[2,2],[3,2],[4,2],[0,3],[1,3],[2,3],[4,3],[5,3],[6,3],[2,4],[3,4],[4,4],[1,5],[3,5],[5,5],[0,6],[3,6],[6,6]];
@@ -132,10 +148,10 @@ const MILLS=[[0,1,2],[3,4,5],[6,7,8],[9,10,11],[12,13,14],[15,16,17],[18,19,20],
 const T={
  fa:{dir:"rtl",title:"دوز نه‌تایی",sub:"سه مهره در یک ردیف بچین و مهره‌ی حریف را حذف کن",ai:"🤖 بازی با هوش مصنوعی",two:"👥 دونفره",online:"🌐 آنلاین دونفره",wait:"منتظر حریفیم…",oppGone:"حریف قطع شد؛ منتظر برگشتنشیم…",reconnecting:"اتصالت قطع شد؛ دارم خودکار دوباره وصل می‌شم…",youOnline:"تو",opp:"حریف",reset:"شروع دوباره",resetAccept:"قبول شروع دوباره؟",resetReqOpp:"حریف درخواست شروع دوباره داده",resetWaiting:"منتظر قبول حریف",swapped:"رنگ‌ها عوض شد؛ این دست تو ",p1:"طلایی",p2:"مشکی",you:"تو (طلایی)",cpu:"هوش مصنوعی (مشکی)",lvl:"سطح هوش مصنوعی:",easy:"آسان",medium:"متوسط",hard:"سخت",
    place:p=>`${p}: یک مهره بگذار`,move:p=>`${p}: مهره‌ات را حرکت بده`,fly:p=>`${p}: فقط سه مهره داری؛ به هر خانه‌ی خالی بپر`,remove:p=>`${p}: دوز شد! یک مهره‌ی حریف را حذف کن`,win:p=>`🏆 ${p} برنده شد!`,draw:"🤝 مساوی شد؛ ۱۰۰ حرکت بدون حذف مهره",thinking:"هوش مصنوعی دارد فکر می‌کند…",
-   foot:"ساخته‌شده با وایب‌کدینگ ✨",leave:"خروج",chatPh:"پیام بنویس…",send:"ارسال",newMsg:"پیام تازه ↓",typing:n=>n+" داره می‌نویسه…",nameTitle:"اسمت چیه؟",namePh:"نام تو",startGame:"شروع بازی",back:"بازگشت",player:"بازیکن",connFail:"اتصال برقرار نشد؛ شاید اتاق پر باشد یا اینترنت قطع است.",retry:"تلاش دوباره",helpTitle:"راهنمای بازی",helpClose:"بستن",helpBody:"<p>هر بازیکن ۹ مهره دارد. اول مهره‌ها را یکی‌یکی روی نقطه‌ها بگذارید.</p><p>هر وقت سه مهره‌ی خودت را در یک ردیف چیدی (دوز)، یک مهره از حریف بردار؛ مهره‌ای که خودش در دوز است فقط وقتی برداشته می‌شود که مهره‌ی آزاد دیگری نباشد.</p><p>بعد از چیدن همه‌ی مهره‌ها، نوبتی مهره‌ات را به نقطه‌ی خالیِ کنارش حرکت بده. وقتی فقط سه مهره برایت ماند، می‌توانی به هر نقطه‌ی خالی پرواز کنی.</p><p>برنده کسی است که حریفش را به دو مهره برساند یا راه حرکتش را ببندد.</p>"},
+   foot:"ساخته‌شده با وایب‌کدینگ ✨",leave:"خروج",chatPh:"پیام بنویس…",send:"ارسال",newMsg:"پیام تازه ↓",typing:n=>n+" داره می‌نویسه…",nameTitle:"اسمت چیه؟",namePh:"نام تو",startGame:"شروع بازی",back:"بازگشت",player:"بازیکن",connFail:"اتصال برقرار نشد؛ شاید اتاق پر باشد یا اینترنت قطع است.",retry:"تلاش دوباره",inviteRoom:"📨 دعوت دوست به این اتاق",inviteFriend:"📨 دعوت دوست به بازی",shareRoom:"🎲 چالش دوز نه‌تایی (آسیاب)! یک اتاق بازی ساختم و منتظرتم؛ روی لینک بزن تا وارد بازی شوی و شروع کنیم 👇",shareGeneric:"🎲 دوز نه‌تایی (آسیاب) را آنلاین با دوست‌هایت بازی کن! دونفره‌ی آنلاین، دونفره روی یک گوشی و بازی با هوش مصنوعی — بدون نصب، مستقیم توی تلگرام.\n🌐 معرفی بازی: https://hamedshahi5.github.io/morris-site/",helpTitle:"راهنمای بازی",helpClose:"بستن",helpBody:"<p>هر بازیکن ۹ مهره دارد. اول مهره‌ها را یکی‌یکی روی نقطه‌ها بگذارید.</p><p>هر وقت سه مهره‌ی خودت را در یک ردیف چیدی (دوز)، یک مهره از حریف بردار؛ مهره‌ای که خودش در دوز است فقط وقتی برداشته می‌شود که مهره‌ی آزاد دیگری نباشد.</p><p>بعد از چیدن همه‌ی مهره‌ها، نوبتی مهره‌ات را به نقطه‌ی خالیِ کنارش حرکت بده. وقتی فقط سه مهره برایت ماند، می‌توانی به هر نقطه‌ی خالی پرواز کنی.</p><p>برنده کسی است که حریفش را به دو مهره برساند یا راه حرکتش را ببندد.</p>"},
  en:{dir:"ltr",title:"Nine Men's Morris",sub:"Form a mill of three to remove an opponent's piece",ai:"🤖 Play vs AI",two:"👥 Two players",online:"🌐 Online 2P",wait:"Waiting for opponent…",oppGone:"Opponent disconnected; waiting for them to return…",reconnecting:"Your connection dropped; reconnecting automatically…",youOnline:"You",opp:"Opponent",reset:"New game",resetAccept:"Accept restart?",resetReqOpp:"Opponent asked to restart",resetWaiting:"Waiting for opponent to accept",swapped:"Colours swapped; this game you are ",p1:"Gold",p2:"Black",you:"You (Gold)",cpu:"AI (Black)",lvl:"AI level:",easy:"Easy",medium:"Medium",hard:"Hard",
    place:p=>`${p}: place a piece`,move:p=>`${p}: move a piece`,fly:p=>`${p}: only three left — fly to any empty point`,remove:p=>`${p}: mill! Remove an opponent's piece`,win:p=>`🏆 ${p} wins!`,draw:"🤝 Draw — 100 moves without a capture",thinking:"AI is thinking…",
-   foot:"Built with vibe coding ✨",leave:"Leave",chatPh:"Type a message…",send:"Send",newMsg:"New message ↓",typing:n=>n+" is typing…",nameTitle:"What's your name?",namePh:"Your name",startGame:"Start game",back:"Back",player:"Player",connFail:"Could not connect — the room may be full, or the connection is down.",retry:"Try again",helpTitle:"How to play",helpClose:"Close",helpBody:"<p>Each player has 9 pieces. First, place them one by one on the points.</p><p>Whenever you line up three of your pieces (a mill), remove one opponent piece. A piece inside a mill can only be taken when no free piece remains.</p><p>After all pieces are placed, take turns moving a piece to an adjacent empty point. With only three pieces left, you can fly to any empty point.</p><p>You win by reducing your opponent to two pieces or blocking all their moves.</p>"}
+   foot:"Built with vibe coding ✨",leave:"Leave",chatPh:"Type a message…",send:"Send",newMsg:"New message ↓",typing:n=>n+" is typing…",nameTitle:"What's your name?",namePh:"Your name",startGame:"Start game",back:"Back",player:"Player",connFail:"Could not connect — the room may be full, or the connection is down.",retry:"Try again",inviteRoom:"📨 Invite a friend to this room",inviteFriend:"📨 Invite a friend to play",shareRoom:"🎲 Nine Men's Morris challenge! I made a game room and I'm waiting for you — tap the link to join and let's play 👇",shareGeneric:"🎲 Play Nine Men's Morris online with your friends! Online 2-player, same-phone 2-player and vs AI — no install, right inside Telegram.\n🌐 About the game: https://hamedshahi5.github.io/morris-site/",helpTitle:"How to play",helpClose:"Close",helpBody:"<p>Each player has 9 pieces. First, place them one by one on the points.</p><p>Whenever you line up three of your pieces (a mill), remove one opponent piece. A piece inside a mill can only be taken when no free piece remains.</p><p>After all pieces are placed, take turns moving a piece to an adjacent empty point. With only three pieces left, you can fly to any empty point.</p><p>You win by reducing your opponent to two pieces or blocking all their moves.</p>"}
 };
 const memStore={};
 function storeGet(k){try{return localStorage.getItem(k);}catch(e){return k in memStore?memStore[k]:null;}}
@@ -375,6 +391,10 @@ function render(){
   if(colorSwapNote&&Date.now()-swapNoteAt>12000)colorSwapNote=false;
   if(online&&colorSwapNote&&oppJoined&&!winner)statusText+=" • 🔄 "+t.swapped+(myPlayer===1?t.p1:t.p2);
   document.getElementById("status").textContent=statusText;
+  {const ib=document.getElementById("inviteBtn");
+   const waiting=online&&!oppJoined&&!connFailed&&!!onlineRoom;
+   ib.style.display=(waiting||winner)?"block":"none";
+   ib.textContent=waiting?t.inviteRoom:t.inviteFriend;}
   const xy=i=>[70+POS[i][0]*93.33,70+POS[i][1]*93.33];
   let hints=[];
   if(!winner&&!mustRemove&&!(vsAI&&turn===2)&&(!online||(turn===myPlayer&&!reconnecting&&!connFailed&&oppJoined))){
@@ -639,6 +659,22 @@ document.getElementById("nameInput").addEventListener("keydown",e=>{if(e.key==="
 document.getElementById("retryBtn").onclick=()=>{if(!connFailed)return;connFailed=false;preWelcomeFails=0;reconnectDelay=1000;connectOnline();render();};
 let resetSentAt=0;resetBtn.onclick=()=>{if(!online){reset();return;}if(resetReqBy&&resetReqBy===myPlayer&&Date.now()-resetSentAt<3000)return;resetSentAt=Date.now();if(ws&&ws.readyState===1){ws.send(JSON.stringify({type:"reset"}));if(!resetReqBy){resetReqBy=myPlayer;render();}}else{pendingReset=true;connFailed=false;preWelcomeFails=0;failsSinceWelcome=0;reconnectDelay=1000;connectOnline();render();}};
 langBtn.onclick=()=>{lang=lang==="fa"?"en":"fa";storeSet("morris-lang",lang);render();renderInvite();renderTyping();};
+// Invite from inside the game: while waiting for the opponent it shares
+// this room's link; after a finished game it shares the bot. Native
+// share sheet when available, Telegram's chat picker otherwise.
+document.getElementById("inviteBtn").onclick=async()=>{
+  const t=T[lang];
+  const waiting=online&&!oppJoined&&!!onlineRoom;
+  const url=waiting?location.origin+location.pathname+"?room="+encodeURIComponent(onlineRoom)
+    :"https://t.me/MorrisGameBot";
+  const text=waiting?t.shareRoom:t.shareGeneric;
+  if(navigator.share){
+    try{await navigator.share({title:t.title,text,url});return;}
+    catch(e){if(e&&e.name==="AbortError")return;}
+  }
+  window.open("https://t.me/share/url?url="+encodeURIComponent(url)+
+    "&text="+encodeURIComponent(text),"_blank");
+};
 renderSoundBtn();
 (function(){
   const btn=document.getElementById("soundBtn");
