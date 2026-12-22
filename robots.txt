@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://hamedshahi5.github.io/morris/sitemap.xml
