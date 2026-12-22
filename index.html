@@ -83,7 +83,8 @@ body.onlineStarted #chatRow{position:fixed;bottom:calc(14px + var(--kb));transit
 .guide b{color:var(--gold2)}
 #gateMsg{text-align:center;min-height:24px;color:var(--gold2)}
 #aiLevelBar{display:none;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap;margin-bottom:12px}#aiLevelBar.show{display:flex}#aiLevelBar .lvlLabel{color:var(--muted);font-size:14px}#aiLevelBar button{padding:7px 16px;font-size:15px}
-.soundBtn{position:fixed;top:14px;inset-inline-end:82px;width:56px;height:56px;border-radius:50%;background:linear-gradient(145deg,#f3d27a,#d4af37 55%,#a97f1f);border:2px solid #f3d27a;box-shadow:0 4px 16px rgba(212,175,55,.45);cursor:pointer;z-index:20;display:flex;align-items:center;justify-content:center;padding:0}</style>
+.soundBtn{position:fixed;top:14px;inset-inline-end:82px;width:56px;height:56px;border-radius:50%;background:linear-gradient(145deg,#f3d27a,#d4af37 55%,#a97f1f);border:2px solid #f3d27a;box-shadow:0 4px 16px rgba(212,175,55,.45);cursor:pointer;z-index:20;display:flex;align-items:center;justify-content:center;padding:0}
+#checkingOverlay{display:none;position:fixed;inset:0;background:rgba(5,5,8,.72);z-index:44;align-items:center;justify-content:center;color:var(--gold2);font-size:18px;font-weight:700;text-align:center;padding:20px}</style>
 </head>
 <body>
 <h1 id="title">دوز نه‌تایی</h1>
@@ -120,6 +121,7 @@ body.onlineStarted #chatRow{position:fixed;bottom:calc(14px + var(--kb));transit
 <button id="gateBotBtn" class="goldBtn">✅ بررسی عضویت</button>
 <button id="gateCancel" class="ghostBtn">بازگشت</button>
 </div></div>
+<div id="checkingOverlay">⏳ در حال بررسی…</div>
 <button class="soundBtn" id="soundBtn" aria-label="صدا"></button>
 <footer id="foot"></footer>
 <script>
@@ -143,8 +145,9 @@ let aiLevel=["easy","medium","hard"].includes(storeGet("morris-ai-level"))?store
 let myName=storeGet("morris-name")||"", oppName="", chatMsgs=[], typingUntil=0, pendingRoom=null;
 let reconnecting=false, reconnectTimer=null, reconnectDelay=1000, pingTimer=null, onlineRoom="", onlineToken="";
 let welcomed=false, preWelcomeFails=0, connFailed=false;
+let failsSinceWelcome=0, pendingReset=false, gateChecking=false;
 let resetReqBy=0, aiTimer=null, aiGen=0;
-let colorSwapNote=false;
+let colorSwapNote=false, swapNoteAt=0;
 let lastSeen=0, watchdogTimer=null, ackTimer=null;
 const ONLINE_WS="wss://morris-online.o8jmoayb87zsv-hymnje7vqj.workers.dev/ws";
 
@@ -241,12 +244,13 @@ function legalMoves(b,p,placeLeft){
 }
 function applyMove(state,p,m){const b=state.b.slice();if(m.from!==null)b[m.from]=0;b[m.to]=p;if(m.remove!==null)b[m.remove]=0;
   return{b,place:state.place.map((v,i)=>i===p-1&&m.from===null?v-1:v)};}
-function evaluate(state){
+function evaluate(state,turnP){
   const b=state.b,c1=b.filter(v=>v===1).length,c2=b.filter(v=>v===2).length;
   if(state.place[0]===0&&c1<3)return 10000; if(state.place[1]===0&&c2<3)return -10000;
-  // Blocked with no legal move is a loss too, not just a small score.
-  if(state.place[0]===0&&legalMovesCount(b,1,0)===0)return 10000;
-  if(state.place[1]===0&&legalMovesCount(b,2,0)===0)return -10000;
+  // Blocked with no legal move is a loss — but only for the player
+  // whose turn it is; the other may be unblocked by the next move.
+  if(turnP===1&&state.place[0]===0&&legalMovesCount(b,1,0)===0)return 10000;
+  if(turnP===2&&state.place[1]===0&&legalMovesCount(b,2,0)===0)return -10000;
   let s=(c2-c1)*160+(state.place[1]-state.place[0])*0;
   for(const m of MILLS){const v=m.map(i=>b[i]);const n2=v.filter(x=>x===2).length,n1=v.filter(x=>x===1).length;
     if(n2===3)s+=130;else if(n2===2&&n1===0)s+=65; if(n1===3)s-=130;else if(n1===2&&n2===0)s-=75;}
@@ -260,7 +264,7 @@ function legalMovesCount(b,p,placeLeft){
 function search(state,p,depth,alpha=-Infinity,beta=Infinity){
   const moves=legalMoves(state.b,p,state.place[p-1]);
   const c=state.b.filter(v=>v===p).length;
-  if(depth===0||(state.place[p-1]===0&&(c<3||moves.length===0)))return evaluate(state);
+  if(depth===0||(state.place[p-1]===0&&(c<3||moves.length===0)))return evaluate(state,p);
   moves.sort((a,b)=>(b.remove!==null)-(a.remove!==null));
   if(p===2){let best=-Infinity;for(const m of moves){best=Math.max(best,search(applyMove(state,p,m),1,depth-1,alpha,beta));alpha=Math.max(alpha,best);if(beta<=alpha)break;}return best;}
   let best=Infinity;for(const m of moves){best=Math.min(best,search(applyMove(state,p,m),2,depth-1,alpha,beta));beta=Math.min(beta,best);if(beta<=alpha)break;}return best;
@@ -316,6 +320,9 @@ function click(i){
   if(online){
     if(!ws||ws.readyState!==1||turn!==myPlayer||winner||!oppJoined||reconnecting)return;
     const eff=effectiveSelected();
+    // Re-tapping the locally-deselected piece just un-deselects it;
+    // sending that click would make the server toggle its selection.
+    if(eff===null&&localDeselect!==null&&i===localDeselect){localDeselect=null;render();return;}
     if(!mustRemove&&toPlace[turn-1]===0&&eff!==null&&i===eff){cancelSelection();return;}
     if(!mustRemove&&toPlace[turn-1]===0&&eff!==null&&board[i]===0&&!destinations(board,turn,eff,true).includes(i)){cancelSelection();return;}
     const valid=mustRemove?(board[i]===3-turn&&removable(board,3-turn).includes(i))
@@ -337,7 +344,7 @@ function click(i){
     board[selected]=0;board[i]=turn;sfx.place();afterAction(i);return;}
   if(selected!==null&&board[i]===0){selected=null;render();}
 }
-function pname(p){const t=T[lang];if(online){const n=p===myPlayer?myName:oppName;return (n||(p===myPlayer?t.youOnline:t.opp))+" ("+(p===1?t.p1:t.p2)+")";}return vsAI?(p===1?t.you:t.cpu+" • "+t[aiLevel]):(p===1?t.p1:t.p2);}
+function pname(p){const t=T[lang];if(online){if(!myPlayer)return p===1?t.p1:t.p2;const n=p===myPlayer?myName:oppName;return (n||(p===myPlayer?t.youOnline:t.opp))+" ("+(p===1?t.p1:t.p2)+")";}return vsAI?(p===1?t.you:t.cpu+" • "+t[aiLevel]):(p===1?t.p1:t.p2);}
 function render(){
   document.body.classList.toggle("onlineStarted",online);
   document.body.classList.toggle("waitingOpp",online&&!oppJoined);document.body.classList.toggle("connFailed",online&&connFailed);
@@ -360,15 +367,17 @@ function render(){
   name1.textContent=pname(1);name2.textContent=pname(2);name1.className=turn===1&&!winner?"turnName":"";name2.className=turn===2&&!winner?"turnName":"";
   count1.textContent=`${count(1)}${toPlace[0]?" +"+toPlace[0]:""}`;
   count2.textContent=`${count(2)}${toPlace[1]?" +"+toPlace[1]:""}`;
-  let statusText=online&&connFailed?t.connFail:online&&reconnecting?t.reconnecting:online&&!oppJoined?t.wait:online&&oppJoined&&!oppOnline&&!winner?t.oppGone:winner===-1?t.draw:winner?t.win(pname(winner)):aiBusy?t.thinking:mustRemove?t.remove(pname(turn))
+  let statusText=online&&connFailed?t.connFail:winner===-1?t.draw:winner?t.win(pname(winner)):online&&reconnecting?t.reconnecting:online&&!oppJoined?t.wait:online&&oppJoined&&!oppOnline?t.oppGone:aiBusy?t.thinking:mustRemove?t.remove(pname(turn))
     :toPlace[turn-1]>0?t.place(pname(turn)):count(turn)===3?t.fly(pname(turn)):t.move(pname(turn));
   if(online&&myPlayer&&resetReqBy&&!connFailed&&!reconnecting)statusText+=" • "+(resetReqBy===myPlayer?t.resetWaiting:t.resetReqOpp);
-  if(colorSwapNote&&board.some(v=>v!==0))colorSwapNote=false;
+  // Keep the swap note readable for a while; clearing it on the first
+  // placed piece (often the opponent's, seconds later) hid it entirely.
+  if(colorSwapNote&&Date.now()-swapNoteAt>12000)colorSwapNote=false;
   if(online&&colorSwapNote&&oppJoined&&!winner)statusText+=" • 🔄 "+t.swapped+(myPlayer===1?t.p1:t.p2);
   document.getElementById("status").textContent=statusText;
   const xy=i=>[70+POS[i][0]*93.33,70+POS[i][1]*93.33];
   let hints=[];
-  if(!winner&&!mustRemove&&!(vsAI&&turn===2)&&(!online||(turn===myPlayer&&!reconnecting))){
+  if(!winner&&!mustRemove&&!(vsAI&&turn===2)&&(!online||(turn===myPlayer&&!reconnecting&&!connFailed&&oppJoined))){
     if(toPlace[turn-1]>0)hints=board.map((v,i)=>v===0?i:-1).filter(i=>i>=0);
     else if(effectiveSelected()!==null)hints=destinations(board,turn,effectiveSelected(),true);
   }
@@ -403,7 +412,7 @@ function leaveOnline(){
   if(watchdogTimer){clearInterval(watchdogTimer);watchdogTimer=null;}
   if(ackTimer){clearTimeout(ackTimer);ackTimer=null;}
   if(ws){ws.onclose=null;ws.onerror=null;try{ws.close();}catch(e){}ws=null;}
-  online=false;myPlayer=0;colorSwapNote=false;localDeselect=null;oppJoined=false;oppOnline=false;reconnecting=false;reconnectDelay=1000;onlineRoom="";onlineToken="";welcomed=false;preWelcomeFails=0;connFailed=false;
+  online=false;myPlayer=0;colorSwapNote=false;localDeselect=null;oppJoined=false;oppOnline=false;reconnecting=false;reconnectDelay=1000;onlineRoom="";onlineToken="";welcomed=false;preWelcomeFails=0;connFailed=false;failsSinceWelcome=0;pendingReset=false;
   chatMsgs=[];oppName="";
 }
 function isValidGame(g){
@@ -440,7 +449,8 @@ function connectOnline(){
     if(!m||typeof m!=="object")return;
     const validGame=isValidGame(m.game);
     if(validGame&&ackTimer){clearTimeout(ackTimer);ackTimer=null;}
-    if(m.type==="welcome"&&(m.you===1||m.you===2)){if(m.swapped&&myPlayer&&m.you!==myPlayer)colorSwapNote=true;myPlayer=m.you;reconnecting=false;reconnectDelay=1000;welcomed=true;preWelcomeFails=0;connFailed=false;}
+    if(m.type==="welcome"&&(m.you===1||m.you===2)){if(m.swapped&&myPlayer&&m.you!==myPlayer){colorSwapNote=true;swapNoteAt=Date.now();setTimeout(()=>render(),12500);}myPlayer=m.you;reconnecting=false;reconnectDelay=1000;welcomed=true;preWelcomeFails=0;failsSinceWelcome=0;connFailed=false;
+      if(pendingReset){pendingReset=false;try{ws.send(JSON.stringify({type:"reset"}));}catch(e){}}}
     if(validGame){const prevBoard=board?board.slice():null,prevMust=mustRemove,prevWinner=winner;
       board=m.game.board;toPlace=m.game.toPlace;turn=m.game.turn;selected=m.game.selected;
       if(localDeselect!==null&&(selected!==localDeselect||turn!==myPlayer))localDeselect=null;
@@ -478,6 +488,11 @@ function connectOnline(){
     if(watchdogTimer){clearInterval(watchdogTimer);watchdogTimer=null;}
     if(ackTimer){clearTimeout(ackTimer);ackTimer=null;}
     if(!online)return;
+    failsSinceWelcome++;
+    // Repeated refusal may be an expired/revoked membership token:
+    // verify it and, if the server says no, return to the gate instead
+    // of reconnecting forever with a dead token.
+    if(failsSinceWelcome>=3){checkTokenOrGate();return;}
     if(!welcomed&&++preWelcomeFails>=4){connFailed=true;reconnecting=false;oppOnline=false;renderInvite();render();return;}
     reconnecting=true;oppOnline=false;render();
     if(reconnectTimer)clearTimeout(reconnectTimer);
@@ -545,7 +560,13 @@ document.getElementById("newMsgBtn").onclick=()=>renderChat(true);
 function sendChat(){
   const inp=document.getElementById("chatInput");
   const text=inp.value.trim().slice(0,300);
-  if(!text||!ws||ws.readyState!==1)return;
+  if(!text)return;
+  if(!ws||ws.readyState!==1){
+    const el=document.getElementById("typingLine");
+    el.textContent=lang==="fa"?"⚠️ اتصال قطع است؛ پیام ارسال نشد.":"⚠️ Disconnected — message not sent.";
+    setTimeout(()=>renderTyping(),2600);
+    return;
+  }
   ws.send(JSON.stringify({type:"chat",text}));inp.value="";
 }
 document.getElementById("chatSend").onclick=sendChat;
@@ -588,7 +609,13 @@ document.getElementById("leaveBtn").onclick=()=>{
   if(ws&&ws.readyState===1)ws.send(JSON.stringify({type:"leave"}));
   setTimeout(()=>{leaveOnline();vsAI=true;history.replaceState(null,"",location.pathname);chatMsgs=[];renderChat(true);reset();},150);
 };
+function setChecking(on){
+  const el=document.getElementById("checkingOverlay");
+  if(el){el.style.display=on?"flex":"none";
+    el.textContent=lang==="fa"?"⏳ در حال بررسی…":"⏳ Checking…";}
+}
 function askNameThen(room){
+  setChecking(false);
   if(myName&&storeGet("morris-name")){startOnline(room);return;}
   pendingRoom=room;
   const modal=document.getElementById("nameModal");
@@ -610,20 +637,24 @@ document.getElementById("nameCancel").onclick=cancelName;
 document.getElementById("nameModal").onclick=e=>{if(e.target.id==="nameModal")cancelName();};
 document.getElementById("nameInput").addEventListener("keydown",e=>{if(e.key==="Enter")document.getElementById("nameOk").click();});
 document.getElementById("retryBtn").onclick=()=>{if(!connFailed)return;connFailed=false;preWelcomeFails=0;reconnectDelay=1000;connectOnline();render();};
-let resetSentAt=0;resetBtn.onclick=()=>{if(!online){reset();return;}if(resetReqBy&&resetReqBy===myPlayer&&Date.now()-resetSentAt<3000)return;resetSentAt=Date.now();if(ws&&ws.readyState===1){ws.send(JSON.stringify({type:"reset"}));if(!resetReqBy){resetReqBy=myPlayer;render();}}else{reconnectDelay=1000;connectOnline();}};
+let resetSentAt=0;resetBtn.onclick=()=>{if(!online){reset();return;}if(resetReqBy&&resetReqBy===myPlayer&&Date.now()-resetSentAt<3000)return;resetSentAt=Date.now();if(ws&&ws.readyState===1){ws.send(JSON.stringify({type:"reset"}));if(!resetReqBy){resetReqBy=myPlayer;render();}}else{pendingReset=true;connFailed=false;preWelcomeFails=0;failsSinceWelcome=0;reconnectDelay=1000;connectOnline();render();}};
 langBtn.onclick=()=>{lang=lang==="fa"?"en":"fa";storeSet("morris-lang",lang);render();renderInvite();renderTyping();};
 renderSoundBtn();
 (function(){
   const btn=document.getElementById("soundBtn");
-  let pressTimer=null,longPressedAt=0;
+  let pressTimer=null,longPressed=false;
   const clearPress=()=>{if(pressTimer){clearTimeout(pressTimer);pressTimer=null;}};
-  btn.addEventListener("pointerdown",()=>{clearPress();
-    pressTimer=setTimeout(()=>{pressTimer=null;longPressedAt=Date.now();toggleVibration();},550);});
-  for(const ev of ["pointerup","pointerleave","pointercancel"])btn.addEventListener(ev,clearPress);
+  btn.addEventListener("pointerdown",()=>{clearPress();longPressed=false;
+    pressTimer=setTimeout(()=>{pressTimer=null;longPressed=true;toggleVibration();},550);});
+  for(const ev of ["pointerup","pointerleave","pointercancel"])
+    btn.addEventListener(ev,()=>{clearPress();
+      // Keep the flag until the click that follows pointerup, however
+      // long the press was; then clear it so the next tap works.
+      setTimeout(()=>{longPressed=false;},80);});
   btn.addEventListener("contextmenu",e=>e.preventDefault());
   btn.onclick=e=>{
     if(e.shiftKey){toggleVibration();return;}
-    if(Date.now()-longPressedAt<700)return; // the long-press already handled it
+    if(longPressed){longPressed=false;return;} // long-press already handled it
     soundOn=!soundOn;storeSet("morris-sound",soundOn?"on":"off");renderSoundBtn();if(soundOn)sfx.place();
   };
 })();
@@ -673,6 +704,7 @@ function gateTexts(){
        expired:"Verification timed out; tap the button again.",ok:"✅ Membership verified!",retry:"Try again",gateError:"Membership check failed — connection or server problem. Please try again.",linkSent:"✅ The entry link was sent in the Telegram bot; tap it to enter the game."};
 }
 function showGateError(room){
+  setChecking(false);
   closeGate();gateRoom=room;gateRetry=true;
   const t=gateTexts();
   document.getElementById("gateTitle").textContent=t.title;
@@ -683,8 +715,39 @@ function showGateError(room){
   document.getElementById("gateChannels").innerHTML="";
   document.getElementById("gateModal").style.display="flex";
 }
+async function checkTokenOrGate(){
+  if(gateChecking||!online)return;
+  gateChecking=true;
+  const room=onlineRoom;
+  const play=storeGet("morris-play-token")||"";
+  let definiteNo=false;
+  if(play){
+    const r=await apiFetchRetry("/api/auth/check?play="+encodeURIComponent(play));
+    definiteNo=!!(r&&r.status===200&&r.data&&r.data.ok===false);
+  }else{
+    const r=await apiFetchRetry("/api/gate");
+    definiteNo=!!(r&&r.status===200&&r.data&&r.data.enabled===true);
+  }
+  gateChecking=false;
+  if(!online||onlineRoom!==room)return;
+  if(definiteNo){
+    storeSet("morris-play-token","");
+    leaveOnline();vsAI=true;reset();
+    gateThenName(room);
+    return;
+  }
+  // Token is fine (or network is): keep reconnecting, but surface the
+  // retry button instead of spinning forever.
+  if(!welcomed){connFailed=true;reconnecting=false;oppOnline=false;render();return;}
+  failsSinceWelcome=0;reconnecting=true;oppOnline=false;render();
+  if(reconnectTimer)clearTimeout(reconnectTimer);
+  reconnectTimer=setTimeout(()=>{reconnectDelay=Math.min(reconnectDelay*2,15000);connectOnline();},reconnectDelay);
+}
 async function gateThenName(room){
   gateRetry=false;
+  // Block the AI board while membership is checked; otherwise the
+  // player can start a game that suddenly gets replaced.
+  setChecking(true);
   const play=storeGet("morris-play-token")||"";
   if(play){
     // Already verified once: a slow/flaky network must not bring the
@@ -692,7 +755,7 @@ async function gateThenName(room){
     // the game server still enforces membership on connect.
     const chkRes=await apiFetchRetry("/api/auth/check?play="+encodeURIComponent(play));
     if(chkRes&&chkRes.status===200&&chkRes.data&&chkRes.data.ok===true){askNameThen(room);return;}
-    if(!(chkRes&&chkRes.data&&chkRes.data.ok===false)){askNameThen(room);return;}
+    if(!(chkRes&&chkRes.status===200&&chkRes.data&&chkRes.data.ok===false)){askNameThen(room);return;}
     storeSet("morris-play-token","");
   }
   const gateRes=await apiFetchRetry("/api/gate");
@@ -713,13 +776,16 @@ async function gateThenName(room){
     const name=document.createElement("span");name.className="grow";
     name.textContent=(ch.title||"")+(ch.username?" (@"+ch.username+")":"");
     row.appendChild(name);
-    if(ch.link){const a=document.createElement("a");a.href=ch.link;a.target="_blank";
+    if(ch.link&&/^https:\/\/t\.me\//.test(ch.link)){const a=document.createElement("a");a.href=ch.link;a.target="_blank";
       a.rel="noopener";a.textContent=t.join;row.appendChild(a);}
     box.appendChild(row);
   }
+  setChecking(false);
   document.getElementById("gateModal").style.display="flex";
 }
+let gateGen=0;
 function closeGate(){
+  gateGen++;
   gateRetry=false;
   if(gatePollTimer){clearInterval(gatePollTimer);gatePollTimer=null;}
   document.getElementById("gateModal").style.display="none";
@@ -733,12 +799,14 @@ document.getElementById("gateBotBtn").onclick=async()=>{
   if(gateBusy)return;
   if(gateRetry){const room=gateRoom;closeGate();gateThenName(room);return;}
   gateBusy=true;document.getElementById("gateBotBtn").disabled=true;
+  const gen=gateGen;
   const t=gateTexts(),msg=document.getElementById("gateMsg");
   msg.textContent=t.waiting;
   let start=null;
   try{start=(await apiFetch("/api/auth/start",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({room:gateRoom})})).data;}catch(e){}
   gateBusy=false;document.getElementById("gateBotBtn").disabled=false;
-  if(!start||!start.code||!start.deepLink){msg.textContent=t.gateError;return;}
+  if(gen!==gateGen)return; // cancelled while the request was in flight
+  if(!start||!start.code||!start.deepLink||!/^https:\/\/t\.me\//.test(start.deepLink)){msg.textContent=t.gateError;return;}
   msg.textContent=t.waiting+" ";
   const dl=document.createElement("a");dl.href=start.deepLink;dl.target="_blank";dl.rel="noopener";
   dl.textContent="🤖 "+(start.botUsername||"MorrisGameBot");dl.style.color="var(--gold2)";
@@ -758,6 +826,12 @@ document.getElementById("gateBotBtn").onclick=async()=>{
     if(poll.status==="ok"){
       clearInterval(gatePollTimer);gatePollTimer=null;
       msg.textContent=t.linkSent;
+      // The entry link was sent in the bot; if it was opened in this
+      // same browser the token is stored now, so this tab can enter
+      // directly instead of being stuck in the modal.
+      gateRetry=true;
+      document.getElementById("gateBotBtn").textContent=
+        lang==="fa"?"🎲 ورود به بازی":"🎲 Enter the game";
     }else if(poll.status==="notmember"){msg.textContent=t.notmember;}
     else if(poll.status==="expired"){
       clearInterval(gatePollTimer);gatePollTimer=null;msg.textContent=t.expired;
@@ -791,7 +865,7 @@ else if(startMode==="ai"){vsAI=true;reset();}
 </script>
 <button class="helpBtn" id="helpBtn" aria-label="راهنما"><svg viewBox="5.5 4.5 13 16" width="34" height="42" fill="none" stroke="#1a1608" stroke-width="2.6" stroke-linecap="round"><path d="M9.2 9a2.8 2.8 0 1 1 4.1 2.5c-.9.4-1.3 1-1.3 2.2"/><circle cx="12" cy="17.6" r="1" fill="#1a1608" stroke="none"/></svg></button>
 <div id="helpModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:30;align-items:center;justify-content:center;padding:18px">
-<div style="background:var(--panel);border:1px solid var(--gold);border-radius:18px;max-width:440px;width:100%;padding:20px;line-height:1.9">
+<div style="background:var(--panel);border:1px solid var(--gold);border-radius:18px;max-width:440px;width:100%;padding:20px;line-height:1.9;max-height:92dvh;overflow-y:auto;margin:auto">
 <h2 id="helpTitle" style="margin-top:0;color:var(--gold)">راهنمای بازی</h2>
 <div id="helpBody">
 <p>هر بازیکن ۹ مهره دارد. اول مهره‌ها را یکی‌یکی روی نقطه‌ها بگذارید.</p>
@@ -805,6 +879,9 @@ else if(startMode==="ai"){vsAI=true;reset();}
 document.getElementById('helpBtn').onclick=()=>{document.getElementById('helpModal').style.display='flex'};
 document.getElementById('helpClose').onclick=()=>{document.getElementById('helpModal').style.display='none'};
 document.getElementById('helpModal').onclick=e=>{if(e.target.id==='helpModal')e.target.style.display='none'};
+// Help elements exist only now; render once so their language is right
+// on first open (the main script's first render ran before them).
+try{render();}catch(e){}
 </script>
 </body>
 </html>
