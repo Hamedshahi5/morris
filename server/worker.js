@@ -175,6 +175,7 @@ function panelText(cfg){
   return "⚙️ پنل مدیریت دوز نه‌تایی\n\n"+
     "عضویت اجباری: "+(on?"فعال ✅":(cfg.gateOn===false?"خاموش ⛔":"غیرفعال (کانالی ثبت نشده)"))+"\n"+
     "کانال‌ها: "+(cfg.channels||[]).length+"\n"+
+    "کاربران ثبت‌شده‌ی ربات: "+Object.keys(statsOf(cfg).users).length+" نفر\n"+
     "ربات: @"+(cfg.botUsername||"—")+"\n\n"+
     "می‌توانی چند کانال همزمان اضافه کنی؛ بازیکن باید عضو همه‌ی آن‌ها باشد.\nاز دکمه‌های زیر کانال‌ها و تنظیمات عضویت را مدیریت کن.";
 }
@@ -184,6 +185,7 @@ function mainKeyboard(){
      {text:"➕ افزودن کانال",callback_data:"adm:add"}],
     [{text:"⚙️ تنظیمات عضویت",callback_data:"adm:settings"},
      {text:"📊 آمار",callback_data:"adm:stats"}],
+    [{text:"📣 ارسال همگانی به کاربران ربات",callback_data:"adm:bcast"}],
     [{text:"🎲 منوی اصلی بازی",callback_data:"menu:home"}]]};
 }
 function statsOf(cfg){
@@ -204,39 +206,64 @@ function statsText(cfg){
     "🎲 لینک ورود به بازی صادرشده: "+st.playLinks+"\n\n"+
     "شمارش از "+since+" شروع شده؛ ورودهای قبل از آن ثبت نشده‌اند.";
 }
-// One-time broadcast jobs to registered bot users (stats.users).
-// Each job runs once; recipients are marked after a successful or
-// failed attempt so re-triggers never resend to the same user.
-const BROADCASTS=[{id:"yalda2026",
-  photo:"https://raw.githubusercontent.com/Hamedshahi5/morris-site/main/yalda.jpg",
-  caption:"\u{1F349} شب یلدا مبارک!\nبلندترین شب سال رو با یه دست دوز نه‌تایی گرم کن؛ آنلاین با دوستت، دونفره روی یه گوشی، یا با هوش مصنوعی.\n\n\u{1F449} @MorrisGameBot"}];
-let broadcastRunning=false;
-async function runBroadcasts(cfg,save){
-  if(broadcastRunning||!cfg.botToken)return;
-  broadcastRunning=true;
-  try{
-    cfg.broadcasts=cfg.broadcasts||{};
-    for(const job of BROADCASTS){
-      const rec=cfg.broadcasts[job.id]=cfg.broadcasts[job.id]||{sent:{},failed:{},done:false};
-      if(rec.done)continue;
-      const targets=[...new Set([...Object.keys(statsOf(cfg).users),String(ADMIN_ID)])];
-      for(const uid of targets){
-        if(rec.sent[uid]||rec.failed[uid])continue;
-        const r=await tgApi(cfg.botToken,"sendPhoto",
-          {chat_id:Number(uid),photo:job.photo,caption:job.caption});
-        if(r&&r.ok)rec.sent[uid]=Date.now();
-        else rec.failed[uid]=(r&&r.description)||"send failed";
-        await save();
-      }
-      rec.done=true;rec.total=targets.length;await save();
-    }
-  }finally{broadcastRunning=false;}
+// ---- Broadcast to registered bot users, composed in the admin panel ----
+// Flow: panel button -> admin sends text, or a photo with a caption ->
+// the bot echoes an exact preview -> admin confirms with the recipient
+// count -> it goes to every registered user (stats.users) plus the
+// admin, once each, and the admin gets a sent/failed report. Nothing is
+// sent before the explicit confirm tap, and confirming clears the draft
+// first so a double tap cannot resend.
+function broadcastTargets(cfg){
+  const ids=[...Object.keys(statsOf(cfg).users),String(ADMIN_ID)];
+  return [...new Set(ids)].filter(id=>/^\d+$/.test(id)).map(Number);
 }
-function broadcastStatus(cfg){
-  const rec=(cfg.broadcasts||{}).yalda2026;
-  if(!rec)return null;
-  return {sent:Object.keys(rec.sent||{}).length,
-    failed:Object.keys(rec.failed||{}).length,total:rec.total||null,done:!!rec.done};
+// Returns {draft} for a usable admin message, or {error} in Persian.
+function broadcastDraftFromMessage(msg){
+  if(msg&&Array.isArray(msg.photo)&&msg.photo.length){
+    const caption=typeof msg.caption==="string"?msg.caption:"";
+    if(caption.length>1024)
+      return {error:"کپشن عکس حداکثر ۱۰۲۴ حرف می‌تواند باشد؛ کوتاه‌ترش کن و دوباره بفرست."};
+    const largest=msg.photo[msg.photo.length-1];
+    if(!largest||!largest.file_id)return {error:"عکس خوانده نشد؛ دوباره بفرست."};
+    return {draft:{kind:"photo",photo:largest.file_id,caption,at:Date.now()}};
+  }
+  if(msg&&typeof msg.text==="string"&&msg.text.trim()){
+    const text=msg.text.trim();
+    if(text.length>4096)
+      return {error:"متن حداکثر ۴۰۹۶ حرف می‌تواند باشد؛ کوتاه‌ترش کن و دوباره بفرست."};
+    return {draft:{kind:"text",text,at:Date.now()}};
+  }
+  return {error:"فقط متن، یا عکس (با کپشن) می‌توانم همگانی بفرستم؛ یکی از این دو را بفرست."};
+}
+function broadcastPayload(draft,chatId){
+  return draft.kind==="photo"
+    ?{method:"sendPhoto",params:{chat_id:chatId,photo:draft.photo,
+        ...(draft.caption?{caption:draft.caption}:{})}}
+    :{method:"sendMessage",params:{chat_id:chatId,text:draft.text}};
+}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function sendBroadcast(cfg,draft){
+  const targets=broadcastTargets(cfg);
+  let sent=0,failed=0;
+  for(const uid of targets){
+    const {method,params}=broadcastPayload(draft,uid);
+    let r=await tgApi(cfg.botToken,method,params);
+    // Telegram flood limit: honour a short retry_after once.
+    const wait=r&&r.parameters&&r.parameters.retry_after;
+    if(r&&!r.ok&&wait&&wait<=10){await sleep(wait*1000);
+      r=await tgApi(cfg.botToken,method,params);}
+    if(r&&r.ok)sent++;else failed++;
+    await sleep(40); // stay well under Telegram's bulk-send limit
+  }
+  cfg.lastBroadcast={at:Date.now(),kind:draft.kind,
+    total:targets.length,sent,failed};
+  return cfg.lastBroadcast;
+}
+function broadcastConfirmKeyboard(cfg){
+  const n=broadcastTargets(cfg).length;
+  return {inline_keyboard:[
+    [{text:"✅ ارسال به "+n+" نفر",callback_data:"adm:bcast:send"}],
+    [{text:"❌ لغو",callback_data:"adm:bcast:cancel"}]]};
 }
 function listText(cfg){
   if(!(cfg.channels||[]).length)return "📋 هنوز کانالی ثبت نشده.\nبا دکمه‌ی «افزودن کانال» اولین کانال را اضافه کن.";
@@ -436,6 +463,8 @@ export class GameRoom {
          gateOn:true,adminAwait:null};
       if(this.cfg.gateOn===undefined)this.cfg.gateOn=true;
       if(this.cfg.adminAwait===undefined)this.cfg.adminAwait=null;
+      if(this.cfg.broadcastDraft===undefined)this.cfg.broadcastDraft=null;
+      if(this.cfg.lastBroadcast===undefined)this.cfg.lastBroadcast=null;
       this.cfg.rates=this.cfg.rates||{};
       this.cfg.memberCache=this.cfg.memberCache||{};
       this.cfg.inviteRooms=this.cfg.inviteRooms||{};
@@ -490,10 +519,9 @@ export class GameRoom {
 
     if(path==="/api/gate"&&request.method==="GET"){
       await this.ensureWebhook(cfg,new URL(request.url).origin);
-      await runBroadcasts(cfg,()=>this.saveCfg());
       return jsonResp({enabled:gateEnabled(cfg),configured:!!cfg.passHash,
         botUsername:cfg.botUsername,channels:publicChannels(cfg),
-        broadcast:broadcastStatus(cfg)});
+        lastBroadcast:cfg.lastBroadcast||null});
     }
     if(path==="/internal/check-play"&&request.method==="GET"){
       if(!gateEnabled(cfg))return jsonResp({ok:true,enabled:false});
@@ -696,10 +724,10 @@ export class GameRoom {
         await tgApi(cfg.botToken,"answerCallbackQuery",{callback_query_id:cb.id});
         const data=String(cb.data||"");
         if(data==="adm:home"||data==="adm:cancel"){
-          cfg.adminAwait=null;await this.saveCfg();
+          cfg.adminAwait=null;cfg.broadcastDraft=null;await this.saveCfg();
           await showPanel(chatId,messageId,panelText(cfg),mainKeyboard());
         }else if(data==="adm:list"){
-          cfg.adminAwait=null;await this.saveCfg();
+          cfg.adminAwait=null;cfg.broadcastDraft=null;await this.saveCfg();
           await showPanel(chatId,messageId,listText(cfg),listKeyboard(cfg));
         }else if(data==="adm:add"){
           cfg.adminAwait={action:"add_channel",exp:Date.now()+5*60*1000};await this.saveCfg();
@@ -716,8 +744,42 @@ export class GameRoom {
           await showPanel(chatId,messageId,
             (cfg.channels.length<before?"کانال حذف شد ✅\n\n":"")+
             listText(cfg),listKeyboard(cfg));
+        }else if(data==="adm:bcast"){
+          cfg.broadcastDraft=null;
+          cfg.adminAwait={action:"broadcast",exp:Date.now()+10*60*1000};
+          await this.saveCfg();
+          await showPanel(chatId,messageId,
+            "📣 ارسال همگانی به کاربران ثبت‌شده‌ی ربات ("+
+            broadcastTargets(cfg).length+" نفر، خودت هم جزوشانی).\n\n"+
+            "متن پیام را بفرست، یا یک عکس با کپشن بفرست.\n"+
+            "قبل از ارسال، پیش‌نمایش دقیقش را نشانت می‌دهم و فقط با تأیید خودت می‌رود.\n"+
+            "برای لغو /cancel را بزن.",
+            {inline_keyboard:[[{text:"⬅️ بازگشت",callback_data:"adm:home"}]]});
+        }else if(data==="adm:bcast:cancel"){
+          cfg.adminAwait=null;cfg.broadcastDraft=null;await this.saveCfg();
+          await showPanel(chatId,messageId,
+            "ارسال همگانی لغو شد؛ چیزی فرستاده نشد.\n\n"+panelText(cfg),
+            mainKeyboard());
+        }else if(data==="adm:bcast:send"){
+          const draft=cfg.broadcastDraft;
+          cfg.adminAwait=null;cfg.broadcastDraft=null;await this.saveCfg();
+          if(!draft){
+            await showPanel(chatId,messageId,
+              "پیش‌نویسی برای ارسال نیست؛ از دکمه‌ی ارسال همگانی دوباره شروع کن.\n\n"+
+              panelText(cfg),mainKeyboard());
+          }else{
+            await showPanel(chatId,messageId,"📣 در حال ارسال…",mainKeyboard());
+            const res=await sendBroadcast(cfg,draft);
+            await this.saveCfg();
+            await send(chatId,
+              "📣 ارسال همگانی تمام شد ✅\n"+
+              "گیرنده: "+res.total+" نفر\n"+
+              "موفق: "+res.sent+"\nناموفق: "+res.failed+
+              (res.failed?"\n(ناموفق معمولاً یعنی کاربر ربات را بلاک کرده.)":""),
+              mainKeyboard());
+          }
         }else if(data==="adm:stats"){
-          cfg.adminAwait=null;await this.saveCfg();
+          cfg.adminAwait=null;cfg.broadcastDraft=null;await this.saveCfg();
           await showPanel(chatId,messageId,statsText(cfg),mainKeyboard());
         }else if(data==="adm:settings"){
           await showPanel(chatId,messageId,settingsText(cfg),settingsKeyboard(cfg));
@@ -731,9 +793,30 @@ export class GameRoom {
       }
       const msg=upd.message;
       if(msg&&msg.from)noteUser(cfg,msg.from.id);
-      if(msg&&msg.from&&msg.chat&&typeof msg.text==="string"){
-        const textIn=msg.text.trim();
+      if(msg&&msg.from&&msg.chat){
         const isAdmin=msg.from.id===ADMIN_ID&&msg.chat.type==="private";
+        // Admin is composing a broadcast after pressing the panel button.
+        if(isAdmin&&cfg.adminAwait&&cfg.adminAwait.action==="broadcast"
+           &&cfg.adminAwait.exp>Date.now()){
+          if(typeof msg.text==="string"&&/^\/cancel\b/.test(msg.text.trim())){
+            cfg.adminAwait=null;cfg.broadcastDraft=null;await this.saveCfg();
+            await send(msg.chat.id,"ارسال همگانی لغو شد؛ چیزی فرستاده نشد.\n\n"+
+              panelText(cfg),mainKeyboard());
+            return jsonResp({ok:true});
+          }
+          const {draft,error}=broadcastDraftFromMessage(msg);
+          if(error){await send(msg.chat.id,error);return jsonResp({ok:true});}
+          cfg.adminAwait=null;cfg.broadcastDraft=draft;await this.saveCfg();
+          await send(msg.chat.id,"👀 پیش‌نمایش دقیق پیام همگانی، همان‌طور که کاربران می‌بینند:");
+          const pv=broadcastPayload(draft,msg.chat.id);
+          await tgApi(cfg.botToken,pv.method,pv.params);
+          await send(msg.chat.id,
+            "به "+broadcastTargets(cfg).length+" نفر (کاربران ثبت‌شده‌ی ربات + خودت) ارسال شود؟",
+            broadcastConfirmKeyboard(cfg));
+          return jsonResp({ok:true});
+        }
+        if(typeof msg.text!=="string")return jsonResp({ok:true});
+        const textIn=msg.text.trim();
         // Admin is typing a channel id after pressing "add channel".
         if(isAdmin&&cfg.adminAwait&&cfg.adminAwait.action==="add_channel"
            &&cfg.adminAwait.exp>Date.now()&&!textIn.startsWith("/")){
@@ -744,7 +827,7 @@ export class GameRoom {
           return jsonResp({ok:true});
         }
         if(isAdmin&&/^\/(admin|panel|cancel)\b/.test(textIn)){
-          cfg.adminAwait=null;await this.saveCfg();
+          cfg.adminAwait=null;cfg.broadcastDraft=null;await this.saveCfg();
           await this.ensureWebhook(cfg,new URL(request.url).origin);
           await send(msg.chat.id,panelText(cfg),mainKeyboard());
           return jsonResp({ok:true});
@@ -1031,4 +1114,6 @@ export default {
 export { applyClick, freshGame, normalizeChannelInput, gateEnabled,
   panelText, mainKeyboard, listKeyboard, settingsKeyboard, ADMIN_ID,
   memberKeyboard, memberText, checkMembership, menuText, menuKeyboard, GAME_URL,
-  newRoomCode, roomLink, inviteText, inviteKeyboard, invitePanelText, inlineInviteResult };
+  newRoomCode, roomLink, inviteText, inviteKeyboard, invitePanelText, inlineInviteResult,
+  broadcastTargets, broadcastDraftFromMessage, broadcastPayload,
+  broadcastConfirmKeyboard };
