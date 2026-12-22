@@ -166,7 +166,7 @@ async function issuePlay(cfg,uid,room){
   statsOf(cfg).playLinks++;
   const play=randToken(24);
   cfg.playTokens[await sha256hex(play)]=
-    {exp:Date.now()+2*3600*1000,uid,ver:cfg.gateVersion||1};
+    {exp:Date.now()+30*24*3600*1000,uid,ver:cfg.gateVersion||1};
   for(const k of Object.keys(cfg.playTokens))
     if(cfg.playTokens[k].exp<Date.now())delete cfg.playTokens[k];
   const base=room?("?room="+encodeURIComponent(room)+"&"):"?mode=online&";
@@ -180,7 +180,10 @@ async function playTokenOk(cfg,play){
   // Re-verify membership (cached 60s) so leaving a channel or adding
   // a new required channel takes effect quickly.
   const missing=await checkMembership(cfg,rec.uid);
-  return !missing.length;
+  if(missing.length&&!missing.every(m=>m.error))return false;
+  // Sliding renewal: an active verified player never hits expiry.
+  if(rec.exp-Date.now()<29*24*3600*1000)rec.exp=Date.now()+30*24*3600*1000;
+  return true;
 }
 function gateEnabled(cfg){return !!(cfg&&cfg.botToken&&cfg.channels&&cfg.channels.length&&cfg.gateOn!==false);}
 function publicChannels(cfg){
@@ -352,7 +355,7 @@ function inviteText(room){
   return "🎲 بیا دوز نه‌تایی (آسیاب) آنلاین بازی کنیم!\n"+
     "از دکمه‌ی زیر وارد بازی شو و منتظرم باش 👇";
 }
-function inviteKeyboard(room){
+function inviteKeyboard(room,entryLink){
   const link=roomLink(room);
   return {inline_keyboard:[
     [{text:"📤 انتخاب دوست و ارسال دعوت",
@@ -362,7 +365,7 @@ function inviteKeyboard(room){
     [{text:"📨 ارسال دعوت از لیست چت‌ها",
       url:"https://t.me/share/url?url="+encodeURIComponent(link)+
         "&text="+encodeURIComponent(inviteText(room))}],
-    [{text:"🎲 ورود خودم به بازی",url:link},
+    [{text:"🎲 ورود خودم به بازی",url:entryLink||link},
      {text:"⬅️ منوی اصلی",callback_data:"menu:home"}]]};
 }
 function invitePanelText(room){
@@ -525,10 +528,10 @@ export class GameRoom {
     if(!cfg.botToken||!cfg.webhookSecret)return;
     const now=Date.now();
     if(!force&&cfg.webhookFixedAt&&now-cfg.webhookFixedAt<3600*1000)return;
-    cfg.webhookFixedAt=now;await this.saveCfg();
-    await tgApi(cfg.botToken,"setWebhook",{
+    const wh=await tgApi(cfg.botToken,"setWebhook",{
       url:origin+"/tg/webhook",secret_token:cfg.webhookSecret,
       allowed_updates:["message","callback_query","inline_query"]});
+    if(wh&&wh.ok){cfg.webhookFixedAt=now;await this.saveCfg();}
   }
   async adminSession(request){
     const cfg=await this.loadCfg();
@@ -563,13 +566,13 @@ export class GameRoom {
     if(path==="/api/gate"&&request.method==="GET"){
       await this.ensureWebhook(cfg,new URL(request.url).origin);
       return jsonResp({enabled:gateEnabled(cfg),configured:!!cfg.passHash,
-        botUsername:cfg.botUsername,channels:publicChannels(cfg),
-        lastBroadcast:cfg.lastBroadcast||null});
+        botUsername:cfg.botUsername,channels:publicChannels(cfg)});
     }
     if(path==="/internal/check-play"&&request.method==="GET"){
       if(!gateEnabled(cfg))return jsonResp({ok:true,enabled:false});
       const play=url.searchParams.get("play")||"";
-      return jsonResp({ok:await playTokenOk(cfg,play),enabled:true});
+      const okPlay=await playTokenOk(cfg,play);await this.saveCfg();
+      return jsonResp({ok:okPlay,enabled:true});
     }
     if(path==="/api/admin/setup"&&request.method==="POST"){
       // First-come setup is only possible before anything is
@@ -600,8 +603,11 @@ export class GameRoom {
     }
     if(path==="/api/auth/check"&&request.method==="GET"){
       if(!gateEnabled(cfg))return jsonResp({ok:true,enabled:false});
+      if(!rateOk(cfg,"authcheck:"+clientIp,60,60000))
+        return jsonResp({error:"too many attempts"},429);
       const play=url.searchParams.get("play")||"";
-      return jsonResp({ok:await playTokenOk(cfg,play),enabled:true});
+      const okPlay=await playTokenOk(cfg,play);await this.saveCfg();
+      return jsonResp({ok:okPlay,enabled:true});
     }
     if(path==="/api/auth/start"&&request.method==="POST"){
       if(!gateEnabled(cfg))return jsonResp({enabled:false});
@@ -645,7 +651,10 @@ export class GameRoom {
       // Telegram redelivers updates on timeouts/errors; dedupe so a
       // redelivery cannot toggle the gate twice or create two rooms.
       if(typeof upd.update_id==="number"){
-        if(cfg.seenUpdates.includes(upd.update_id))return jsonResp({ok:true,duplicate:true});
+        if(cfg.seenUpdates.includes(upd.update_id)||
+           (cfg.maxUpdateId&&upd.update_id<cfg.maxUpdateId-200))
+          return jsonResp({ok:true,duplicate:true});
+        cfg.maxUpdateId=Math.max(cfg.maxUpdateId||0,upd.update_id);
         cfg.seenUpdates.push(upd.update_id);
         cfg.seenUpdates=cfg.seenUpdates.slice(-200);
         await this.saveCfg();
@@ -738,12 +747,15 @@ export class GameRoom {
             return jsonResp({ok:true});
           }
           const room=newRoomCode();statsOf(cfg).onlineRooms++;
+          // Membership was just verified above, so the creator's own
+          // entry link carries a play token: no gate modal on entry.
+          const entryLink=gateEnabled(cfg)?await issuePlay(cfg,cb.from.id,room):null;
           cfg.inviteRooms[room]={uid:cb.from.id,exp:Date.now()+24*3600*1000};
           for(const k of Object.keys(cfg.inviteRooms))
             if(cfg.inviteRooms[k].exp<Date.now())delete cfg.inviteRooms[k];
           await this.saveCfg();
           await showPanel(chatId,messageId,invitePanelText(room),
-            inviteKeyboard(room));
+            inviteKeyboard(room,entryLink));
           return jsonResp({ok:true});
         }
         if(cbData==="menu:home"){
@@ -759,7 +771,7 @@ export class GameRoom {
           }
           return jsonResp({ok:true});
         }
-        if(cb.from.id!==ADMIN_ID){
+        if(cb.from.id!==ADMIN_ID||cb.message.chat.type!=="private"){
           await tgApi(cfg.botToken,"answerCallbackQuery",
             {callback_query_id:cb.id,text:"این پنل فقط برای ادمین است.",show_alert:true});
           return jsonResp({ok:true});
@@ -782,7 +794,7 @@ export class GameRoom {
           const id=data.slice(8);
           const before=(cfg.channels||[]).length;
           cfg.channels=(cfg.channels||[]).filter(x=>String(x.chatId)!==id);
-          bumpGate(cfg);
+          if(cfg.channels.length<before)bumpGate(cfg);
           await this.saveCfg();
           await showPanel(chatId,messageId,
             (cfg.channels.length<before?"کانال حذف شد ✅\n\n":"")+
@@ -804,7 +816,8 @@ export class GameRoom {
             "ارسال همگانی لغو شد؛ چیزی فرستاده نشد.\n\n"+panelText(cfg),
             mainKeyboard());
         }else if(data==="adm:bcast:send"){
-          const draft=cfg.broadcastDraft;
+          const draft=cfg.broadcastDraft&&Date.now()-cfg.broadcastDraft.at<10*60*1000
+            ?cfg.broadcastDraft:null;
           cfg.adminAwait=null;cfg.broadcastDraft=null;await this.saveCfg();
           if(!draft){
             await showPanel(chatId,messageId,
@@ -1110,6 +1123,7 @@ export class GameRoom {
       // name and the chat. The board resets for the next guest.
       delete this.data.tokens[a.player];delete this.data.names[a.player];
       delete this.data.seatSid[a.player];
+      if(!this.data.tokens[1]&&!this.data.tokens[2])this.data.chat=[];
       this.data.game=freshGame();this.data.resetReq=null;
       this.touch();
       await this.save();this.broadcast(ws);
@@ -1127,7 +1141,7 @@ export class GameRoom {
       const g=this.data.game;
       const fresh=!g.board.some(v=>v!==0);
       const opponentPresent=!!this.data.tokens[3-a.player];
-      const req=this.data.resetReq;
+      const req=this.data.resetReq&&Date.now()-(this.data.resetReq.at||0)<120000?this.data.resetReq:null;
       let swapped=false;
       if(fresh||g.winner||!opponentPresent||(req&&req.by===3-a.player)){
         // No game to protect, game over, alone, or the opponent asked
