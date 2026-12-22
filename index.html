@@ -244,6 +244,9 @@ function applyMove(state,p,m){const b=state.b.slice();if(m.from!==null)b[m.from]
 function evaluate(state){
   const b=state.b,c1=b.filter(v=>v===1).length,c2=b.filter(v=>v===2).length;
   if(state.place[0]===0&&c1<3)return 10000; if(state.place[1]===0&&c2<3)return -10000;
+  // Blocked with no legal move is a loss too, not just a small score.
+  if(state.place[0]===0&&legalMovesCount(b,1,0)===0)return 10000;
+  if(state.place[1]===0&&legalMovesCount(b,2,0)===0)return -10000;
   let s=(c2-c1)*160+(state.place[1]-state.place[0])*0;
   for(const m of MILLS){const v=m.map(i=>b[i]);const n2=v.filter(x=>x===2).length,n1=v.filter(x=>x===1).length;
     if(n2===3)s+=130;else if(n2===2&&n1===0)s+=65; if(n1===3)s-=130;else if(n1===2&&n2===0)s-=75;}
@@ -409,7 +412,7 @@ function isValidGame(g){
     &&Array.isArray(g.toPlace)&&g.toPlace.length===2
     &&g.toPlace.every(v=>Number.isInteger(v)&&v>=0&&v<=9)
     &&(g.turn===1||g.turn===2)
-    &&(g.selected===null||g.selected===undefined||(Number.isInteger(g.selected)&&g.selected>=0&&g.selected<24))
+    &&(g.selected===null||(Number.isInteger(g.selected)&&g.selected>=0&&g.selected<24))
     &&(g.mustRemove===undefined||typeof g.mustRemove==="boolean")
     &&(g.winner===undefined||g.winner===-1||g.winner===0||g.winner===1||g.winner===2)
     &&(g.quietMoves===undefined||(typeof g.quietMoves==="number"&&isFinite(g.quietMoves)&&g.quietMoves>=0));
@@ -420,6 +423,7 @@ function connectOnline(){
   if(reconnectTimer){clearTimeout(reconnectTimer);reconnectTimer=null;}
   ws=new WebSocket(ONLINE_WS+"?room="+encodeURIComponent(onlineRoom)+"&token="+encodeURIComponent(onlineToken)+"&name="+encodeURIComponent(myName)+"&play="+encodeURIComponent(storeGet("morris-play-token")||""));
   const sock=ws;
+  setTimeout(()=>{if(ws===sock&&sock.readyState===0){try{sock.close();}catch(e){}}},10000);
   ws.onopen=()=>{ if(sock!==ws)return;
     lastSeen=Date.now();
     if(pingTimer)clearInterval(pingTimer);
@@ -462,7 +466,7 @@ function connectOnline(){
     if(m.joined&&typeof m.joined==="object")oppJoined=!!(m.joined[1]&&m.joined[2]);
     if(m.online&&typeof m.online==="object"&&myPlayer)oppOnline=!!m.online[3-myPlayer];
     if(m.names&&typeof m.names==="object"&&myPlayer){oppName=m.names[3-myPlayer]||oppName;if(m.names[myPlayer])myName=m.names[myPlayer];}
-    if(Array.isArray(m.chat)){chatMsgs=m.chat.slice(-200);renderChat(true);}
+    if(Array.isArray(m.chat)){chatMsgs=m.chat.filter(e=>e&&typeof e==="object"&&typeof e.text==="string").slice(-200);renderChat(true);}
     if(m.type==="chat"&&m.entry&&typeof m.entry==="object"&&typeof m.entry.text==="string"){chatMsgs.push(m.entry);if(chatMsgs.length>200)chatMsgs=chatMsgs.slice(-200);renderChat(m.entry.from===myPlayer);spawnDanmaku(m.entry);if(m.entry.from!==myPlayer){sfx.chat();buzz(15);}}
     if(m.type==="typing"){typingUntil=Date.now()+2500;renderTyping();}
     render();
@@ -585,6 +589,7 @@ document.getElementById("leaveBtn").onclick=()=>{
   setTimeout(()=>{leaveOnline();vsAI=true;history.replaceState(null,"",location.pathname);chatMsgs=[];renderChat(true);reset();},150);
 };
 function askNameThen(room){
+  if(myName&&storeGet("morris-name")){startOnline(room);return;}
   pendingRoom=room;
   const modal=document.getElementById("nameModal");
   const inp=document.getElementById("nameInput");
@@ -639,11 +644,20 @@ async function apiFetch(path,opts){
   opts=opts||{};
   if(window.AbortController&&!opts.signal){
     const ctl=new AbortController();opts.signal=ctl.signal;
-    setTimeout(()=>{try{ctl.abort();}catch(e){}},5000);
+    setTimeout(()=>{try{ctl.abort();}catch(e){}},9000);
   }
-  const r=await fetch(ONLINE_API+path,opts);
+  opts.cache="no-store";const r=await fetch(ONLINE_API+path,opts);
   let data=null; try{data=await r.json();}catch(e){}
   return {status:r.status,data:data||{}};
+}
+async function apiFetchRetry(path,opts){
+  let last=null;
+  for(let i=0;i<3;i++){
+    try{const r=await apiFetch(path,opts);if(r.status===200)return r;last=r;}
+    catch(e){last=null;}
+    if(i<2)await new Promise(r=>setTimeout(r,i?1600:600));
+  }
+  return last;
 }
 function gateTexts(){
   return lang==="fa"
@@ -671,18 +685,20 @@ function showGateError(room){
 }
 async function gateThenName(room){
   gateRetry=false;
-  let gateRes=null;
-  try{gateRes=await apiFetch("/api/gate");}catch(e){}
+  const play=storeGet("morris-play-token")||"";
+  if(play){
+    // Already verified once: a slow/flaky network must not bring the
+    // membership modal back. Only a definite server "no" reopens it;
+    // the game server still enforces membership on connect.
+    const chkRes=await apiFetchRetry("/api/auth/check?play="+encodeURIComponent(play));
+    if(chkRes&&chkRes.status===200&&chkRes.data&&chkRes.data.ok===true){askNameThen(room);return;}
+    if(!(chkRes&&chkRes.data&&chkRes.data.ok===false)){askNameThen(room);return;}
+    storeSet("morris-play-token","");
+  }
+  const gateRes=await apiFetchRetry("/api/gate");
   if(!gateRes||gateRes.status!==200||!gateRes.data||typeof gateRes.data.enabled!=="boolean"){showGateError(room);return;}
   const gate=gateRes.data;
   if(!gate.enabled){askNameThen(room);return;}
-  const play=storeGet("morris-play-token")||"";
-  if(play){
-    let chkRes=null;
-    try{chkRes=await apiFetch("/api/auth/check?play="+encodeURIComponent(play));}catch(e){}
-    if(chkRes&&chkRes.status===200&&chkRes.data&&chkRes.data.ok===true){askNameThen(room);return;}
-    if(!(chkRes&&chkRes.data&&chkRes.data.ok===false)){showGateError(room);return;}
-  }
   gateRoom=room;gateRetry=false;
   const t=gateTexts();
   document.getElementById("gateTitle").textContent=t.title;
@@ -712,29 +728,38 @@ document.getElementById("gateCancel").onclick=()=>{
   closeGate();gateRoom=null;
   if(!online)history.replaceState(null,"",location.pathname);
 };
+let gateBusy=false;
 document.getElementById("gateBotBtn").onclick=async()=>{
+  if(gateBusy)return;
   if(gateRetry){const room=gateRoom;closeGate();gateThenName(room);return;}
+  gateBusy=true;document.getElementById("gateBotBtn").disabled=true;
   const t=gateTexts(),msg=document.getElementById("gateMsg");
   msg.textContent=t.waiting;
   let start=null;
   try{start=(await apiFetch("/api/auth/start",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({room:gateRoom})})).data;}catch(e){}
+  gateBusy=false;document.getElementById("gateBotBtn").disabled=false;
   if(!start||!start.code||!start.deepLink){msg.textContent=t.gateError;return;}
+  msg.textContent=t.waiting+" ";
+  const dl=document.createElement("a");dl.href=start.deepLink;dl.target="_blank";dl.rel="noopener";
+  dl.textContent="🤖 "+(start.botUsername||"MorrisGameBot");dl.style.color="var(--gold2)";
+  msg.appendChild(dl);
   window.open(start.deepLink,"_blank");
   if(gatePollTimer)clearInterval(gatePollTimer);
   let tries=0;
+  let polling=false;
   gatePollTimer=setInterval(async()=>{
+    if(polling)return;polling=true;
     tries++;
     let poll=null;
     try{poll=(await apiFetch("/api/auth/poll?code="+encodeURIComponent(start.code))).data;}catch(e){}
-    if(!poll||typeof poll.status!=="string"){
-      if(tries>150){clearInterval(gatePollTimer);gatePollTimer=null;msg.textContent=t.expired;}
-      return;
-    }
+    polling=false;
+    if(tries>150){clearInterval(gatePollTimer);gatePollTimer=null;msg.textContent=t.expired;return;}
+    if(!poll||typeof poll.status!=="string")return;
     if(poll.status==="ok"){
       clearInterval(gatePollTimer);gatePollTimer=null;
       msg.textContent=t.linkSent;
     }else if(poll.status==="notmember"){msg.textContent=t.notmember;}
-    else if(poll.status==="expired"||tries>150){
+    else if(poll.status==="expired"){
       clearInterval(gatePollTimer);gatePollTimer=null;msg.textContent=t.expired;
     }
   },2000);
@@ -753,7 +778,7 @@ const startMode=(startParams.get("mode")||"").toLowerCase();
 const startLevel=(startParams.get("level")||"").toLowerCase();
 if(["easy","medium","hard"].includes(startLevel)){aiLevel=startLevel;storeSet("morris-ai-level",startLevel);}
 const startPlay=startParams.get("play");
-if(startPlay){
+if(startPlay&&/^[0-9a-f]{32,64}$/.test(startPlay)){
   storeSet("morris-play-token",startPlay);
   startParams.delete("play");
   const qs=startParams.toString();
