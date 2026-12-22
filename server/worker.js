@@ -204,6 +204,40 @@ function statsText(cfg){
     "🎲 لینک ورود به بازی صادرشده: "+st.playLinks+"\n\n"+
     "شمارش از "+since+" شروع شده؛ ورودهای قبل از آن ثبت نشده‌اند.";
 }
+// One-time broadcast jobs to registered bot users (stats.users).
+// Each job runs once; recipients are marked after a successful or
+// failed attempt so re-triggers never resend to the same user.
+const BROADCASTS=[{id:"yalda2026",
+  photo:"https://raw.githubusercontent.com/Hamedshahi5/morris-site/main/yalda.jpg",
+  caption:"\u{1F349} شب یلدا مبارک!\nبلندترین شب سال رو با یه دست دوز نه‌تایی گرم کن؛ آنلاین با دوستت، دونفره روی یه گوشی، یا با هوش مصنوعی.\n\n\u{1F449} @MorrisGameBot"}];
+let broadcastRunning=false;
+async function runBroadcasts(cfg,save){
+  if(broadcastRunning||!cfg.botToken)return;
+  broadcastRunning=true;
+  try{
+    cfg.broadcasts=cfg.broadcasts||{};
+    for(const job of BROADCASTS){
+      const rec=cfg.broadcasts[job.id]=cfg.broadcasts[job.id]||{sent:{},failed:{},done:false};
+      if(rec.done)continue;
+      const targets=[...new Set([...Object.keys(statsOf(cfg).users),String(ADMIN_ID)])];
+      for(const uid of targets){
+        if(rec.sent[uid]||rec.failed[uid])continue;
+        const r=await tgApi(cfg.botToken,"sendPhoto",
+          {chat_id:Number(uid),photo:job.photo,caption:job.caption});
+        if(r&&r.ok)rec.sent[uid]=Date.now();
+        else rec.failed[uid]=(r&&r.description)||"send failed";
+        await save();
+      }
+      rec.done=true;rec.total=targets.length;await save();
+    }
+  }finally{broadcastRunning=false;}
+}
+function broadcastStatus(cfg){
+  const rec=(cfg.broadcasts||{}).yalda2026;
+  if(!rec)return null;
+  return {sent:Object.keys(rec.sent||{}).length,
+    failed:Object.keys(rec.failed||{}).length,total:rec.total||null,done:!!rec.done};
+}
 function listText(cfg){
   if(!(cfg.channels||[]).length)return "📋 هنوز کانالی ثبت نشده.\nبا دکمه‌ی «افزودن کانال» اولین کانال را اضافه کن.";
   return "📋 کانال‌های عضویت اجباری:\n\n"+cfg.channels.map((ch,i)=>
@@ -456,8 +490,10 @@ export class GameRoom {
 
     if(path==="/api/gate"&&request.method==="GET"){
       await this.ensureWebhook(cfg,new URL(request.url).origin);
+      await runBroadcasts(cfg,()=>this.saveCfg());
       return jsonResp({enabled:gateEnabled(cfg),configured:!!cfg.passHash,
-        botUsername:cfg.botUsername,channels:publicChannels(cfg)});
+        botUsername:cfg.botUsername,channels:publicChannels(cfg),
+        broadcast:broadcastStatus(cfg)});
     }
     if(path==="/internal/check-play"&&request.method==="GET"){
       if(!gateEnabled(cfg))return jsonResp({ok:true,enabled:false});
