@@ -179,7 +179,7 @@ async function issuePlay(cfg,uid,room){
     .sort((a,b)=>cfg.playTokens[b].exp-cfg.playTokens[a].exp);
   for(const k of mine.slice(5))delete cfg.playTokens[k];
   const base=room?("?room="+encodeURIComponent(room)+"&"):"?mode=online&";
-  return "https://hamedshahi5.github.io/morris/"+base+"play="+play+"&v=20261222";
+  return "https://hamedshahi5.github.io/morris/"+base+"play="+play+"&v=20261222i";
 }
 async function playTokenOk(cfg,play){
   if(!play)return false;
@@ -225,6 +225,7 @@ function mainKeyboard(){
 }
 function statsOf(cfg){
   if(!cfg.stats)cfg.stats={users:{},starts:0,onlineRooms:0,playLinks:0,since:Date.now()};
+  if(cfg.stats.invitesOpened===undefined)cfg.stats.invitesOpened=0;
   return cfg.stats;
 }
 function noteUser(cfg,uid){
@@ -238,7 +239,8 @@ function statsText(cfg){
     "👥 کاربران ربات: "+Object.keys(st.users).length+" نفر\n"+
     "▶️ دفعات ورود به ربات (/start): "+st.starts+"\n"+
     "🌐 اتاق آنلاین ساخته‌شده: "+st.onlineRooms+"\n"+
-    "🎲 لینک ورود به بازی صادرشده: "+st.playLinks+"\n\n"+
+    "🎲 لینک ورود به بازی صادرشده: "+st.playLinks+"\n"+
+    "📨 باز شدن صفحه‌ی دعوت دوست: "+(st.invitesOpened||0)+"\n\n"+
     "شمارش از "+since+" شروع شده؛ ورودهای قبل از آن ثبت نشده‌اند.";
 }
 // ---- Broadcast to registered bot users, composed in the admin panel ----
@@ -334,20 +336,64 @@ function settingsKeyboard(cfg){
 // ---- Bot main menu: every game mode starts from inside the bot ----
 // The web page is only opened for the game itself, with the chosen mode.
 const GAME_URL="https://hamedshahi5.github.io/morris/";
+const BOT_URL="https://t.me/MorrisGameBot";
+const SITE_URL="https://hamedshahi5.github.io/morris-site/";
 function menuText(){
   return "🎲 دوز نه‌تایی (آسیاب)\n\n"+
     "حالت بازی را انتخاب کن:\n"+
     "🌐 آنلاین دونفره: با لینک دعوت با دوستت بازی کن.\n"+
     "👥 دونفره: دو نفر روی یک گوشی.\n"+
-    "🤖 بازی با هوش مصنوعی: تمرین با کامپیوتر.";
+    "🤖 بازی با هوش مصنوعی: تمرین با کامپیوتر.\n"+
+    "📨 دعوت دوست: بازی را برای دوست‌هایت بفرست تا آن‌ها هم بیایند.";
 }
 function menuKeyboard(isAdmin){
   const rows=[
     [{text:"🌐 بازی آنلاین دونفره",callback_data:"play:online"}],
-    [{text:"👥 بازی دونفره",url:GAME_URL+"?mode=2p&v=20261222"},
-     {text:"🤖 بازی با هوش مصنوعی",url:GAME_URL+"?mode=ai&v=20261222"}]];
+    [{text:"👥 بازی دونفره",url:GAME_URL+"?mode=2p&v=20261222i"},
+     {text:"🤖 بازی با هوش مصنوعی",url:GAME_URL+"?mode=ai&v=20261222i"}],
+    [{text:"📨 دعوت دوست",callback_data:"invite:menu"},
+     {text:"🌐 سایت معرفی بازی",url:SITE_URL}]];
   if(isAdmin)rows.push([{text:"⚙️ پنل مدیریت",callback_data:"adm:home"}]);
   return {inline_keyboard:rows};
+}
+// Ready-made share text for inviting friends to the bot itself (no room).
+// The t.me/share/url button appends BOT_URL after this text, so the bot
+// link is not repeated inside it; the promo site link rides along.
+function genericInviteText(){
+  return "🎲 دوز نه‌تایی (آسیاب) را آنلاین با دوست‌هایت بازی کن!\n"+
+    "🌐 دونفره‌ی آنلاین، 👥 دونفره روی یک گوشی و 🤖 بازی با هوش مصنوعی — "+
+    "بدون نصب، مستقیم توی تلگرام.\n"+
+    "🌐 معرفی بازی: "+SITE_URL+"\n"+
+    "👉 از این لینک شروع کن:";
+}
+function inviteShareUrl(){
+  return "https://t.me/share/url?url="+encodeURIComponent(BOT_URL)+
+    "&text="+encodeURIComponent(genericInviteText());
+}
+function inviteMenuText(){
+  return "📨 دعوت دوست به دوز نه‌تایی\n\n"+
+    "با دکمه‌ی «ارسال دعوت از لیست چت‌ها» یک پیام آماده‌ی معرفی بازی "+
+    "برای دوستت می‌رود؛ او فقط روی لینک می‌زند و وارد ربات می‌شود.\n\n"+
+    "اگر می‌خواهی همین حالا با هم بازی کنید، «چالش آنلاین با دوست» را بزن "+
+    "تا یک اتاق بسازم و دعوت مستقیم همان اتاق را بفرستی.";
+}
+function inviteMenuKeyboard(){
+  return {inline_keyboard:[
+    [{text:"📨 ارسال دعوت از لیست چت‌ها",url:inviteShareUrl()}],
+    [{text:"📤 انتخاب دوست و ارسال دعوت",
+      switch_inline_query_chosen_chat:{query:"invite",
+        allow_user_chats:true,allow_group_chats:true,
+        allow_channel_chats:false,allow_bot_chats:false}}],
+    [{text:"🌐 چالش آنلاین با دوست",callback_data:"play:online"}],
+    [{text:"🌐 سایت معرفی بازی",url:SITE_URL},
+     {text:"⬅️ منوی اصلی",callback_data:"menu:home"}]]};
+}
+// Entry-link message keyboard: game entry plus a one-tap invite, so a
+// player who just got verified can pull a friend in right away.
+function entryKeyboard(link){
+  return {inline_keyboard:[
+    [{text:"🎲 ورود به بازی",url:link}],
+    [{text:"📨 دعوت دوست به بازی",url:inviteShareUrl()}]]};
 }
 
 // ---- Online invite: pick a friend from the Telegram chat list ----
@@ -362,30 +408,35 @@ function newRoomCode(){
   for(const b of a)code+=chars[b%chars.length];
   return code;
 }
-function roomLink(room){return GAME_URL+"?room="+room+"&v=20261222";}
+function roomLink(room){return GAME_URL+"?room="+room+"&v=20261222i";}
 function inviteText(room){
-  return "🎲 بیا دوز نه‌تایی (آسیاب) آنلاین بازی کنیم!\n"+
-    "از دکمه‌ی زیر وارد بازی شو و منتظرم باش 👇";
+  return "🎲 چالش دوز نه‌تایی (آسیاب)!\n"+
+    "یک اتاق بازی ساختم و منتظرتم؛ روی لینک زیر بزن تا وارد بازی شوی و شروع کنیم 👇\n"+
+    "بدون نصب، مستقیم از تلگرام — ربات بازی: @MorrisGameBot";
 }
 function inviteKeyboard(room,entryLink){
   const link=roomLink(room);
+  // The share/url button comes first: it opens the same chat picker and
+  // works today, while the switch_inline button only works once inline
+  // mode is enabled for @MorrisGameBot in BotFather.
   return {inline_keyboard:[
+    [{text:"📨 ارسال دعوت از لیست چت‌ها",
+      url:"https://t.me/share/url?url="+encodeURIComponent(link)+
+        "&text="+encodeURIComponent(inviteText(room))}],
     [{text:"📤 انتخاب دوست و ارسال دعوت",
       switch_inline_query_chosen_chat:{query:"invite "+room,
         allow_user_chats:true,allow_group_chats:true,
         allow_channel_chats:false,allow_bot_chats:false}}],
-    [{text:"📨 ارسال دعوت از لیست چت‌ها",
-      url:"https://t.me/share/url?url="+encodeURIComponent(link)+
-        "&text="+encodeURIComponent(inviteText(room))}],
     [{text:"🎲 ورود خودم به بازی",url:entryLink||link},
      {text:"⬅️ منوی اصلی",callback_data:"menu:home"}]]};
 }
 function invitePanelText(room){
   return "🌐 بازی آنلاین دونفره\n\n"+
     "اتاق بازی ساخته شد. حالا دوستت را دعوت کن:\n"+
-    "۱) دکمه‌ی «انتخاب دوست و ارسال دعوت» را بزن؛ لیست چت‌های تلگرامت باز می‌شود.\n"+
+    "۱) دکمه‌ی «ارسال دعوت از لیست چت‌ها» را بزن؛ لیست چت‌های تلگرامت باز می‌شود.\n"+
     "۲) دوستت را انتخاب کن تا پیام دعوت برایش ارسال شود.\n"+
-    "۳) خودت هم با دکمه‌ی «ورود خودم به بازی» وارد شو و منتظرش بمان.";
+    "۳) خودت هم با دکمه‌ی «ورود خودم به بازی» وارد شو و منتظرش بمان.\n\n"+
+    "🔗 لینک مستقیم اتاق (اگر خواستی خودت کپی‌اش کنی):\n"+roomLink(room);
 }
 function inlineInviteResult(room){
   const link=roomLink(room);
@@ -413,6 +464,7 @@ function memberKeyboard(cfg,code,isAdmin,onlyMissing){
     if(link)rows.push([{text:"📢 ورود به کانال: "+String(ch.title).slice(0,40),url:link}]);
   }
   rows.push([{text:"✅ بررسی عضویت",callback_data:"chk"+(code?(":"+code):"")}]);
+  rows.push([{text:"📨 دعوت دوست به بازی",url:inviteShareUrl()}]);
   if(isAdmin)rows.push([{text:"⚙️ پنل مدیریت",callback_data:"adm:home"}]);
   return {inline_keyboard:rows};
 }
@@ -549,7 +601,15 @@ export class GameRoom {
     const wh=await tgApi(cfg.botToken,"setWebhook",{
       url:origin+"/tg/webhook",secret_token:cfg.webhookSecret,
       allowed_updates:["message","callback_query","inline_query"]});
-    if(wh&&wh.ok){cfg.webhookFixedAt=now;await this.saveCfg();}
+    if(wh&&wh.ok){
+      cfg.webhookFixedAt=now;await this.saveCfg();
+      // Keep the command list in Telegram's "/" menu current so /invite
+      // is discoverable; failure here must not break the webhook heal.
+      await tgApi(cfg.botToken,"setMyCommands",{commands:[
+        {command:"start",description:"🎲 منوی اصلی بازی"},
+        {command:"invite",description:"📨 دعوت دوست به بازی"},
+        {command:"menu",description:"🎲 منوی بازی"}]});
+    }
   }
   async adminSession(request){
     const cfg=await this.loadCfg();
@@ -686,15 +746,15 @@ export class GameRoom {
         const owner=room&&cfg.inviteRooms[room];
         const owned=!!(owner&&owner.exp>Date.now()&&
           upd.inline_query.from&&owner.uid===upd.inline_query.from.id);
+        const botUrl="https://t.me/"+(cfg.botUsername||"MorrisGameBot");
         const results=owned?[inlineInviteResult(room)]:[{
           type:"article",id:"invite-menu",
           title:"🎲 دعوت به بازی دوز نه‌تایی",
-          description:"اول از ربات یک بازی آنلاین بساز",
+          description:"برای ارسال دعوت به دوستت روی این پیام بزن",
           input_message_content:{message_text:
-            "🎲 بیا دوز نه‌تایی (آسیاب) آنلاین بازی کنیم!\n"+
-            "https://t.me/"+(cfg.botUsername||"MorrisGameBot")},
+            genericInviteText()+"\n"+botUrl},
           reply_markup:{inline_keyboard:[[{text:"🎲 شروع بازی",
-            url:"https://t.me/"+(cfg.botUsername||"MorrisGameBot")}]]}}];
+            url:botUrl}]]}}];
         await tgApi(cfg.botToken,"answerInlineQuery",
           {inline_query_id:upd.inline_query.id,results,cache_time:0,
            is_personal:true});
@@ -741,7 +801,7 @@ export class GameRoom {
             const link=await issuePlay(cfg,cb.from.id,cfg.nonces[code].room);
             await this.saveCfg();
             await send(chatId,"✅ عضویتت تأیید شد! با این دکمه وارد بازی شو:",
-              {inline_keyboard:[[{text:"🎲 ورود به بازی",url:link}]]});
+              entryKeyboard(link));
           }
           await tgApi(cfg.botToken,"answerCallbackQuery",
             {callback_query_id:cb.id,
@@ -777,6 +837,15 @@ export class GameRoom {
           await this.saveCfg();
           await showPanel(chatId,messageId,invitePanelText(room),
             inviteKeyboard(room,entryLink));
+          return jsonResp({ok:true});
+        }
+        if(cbData==="invite:menu"){
+          // Open to every player, member or not: sharing the bot link
+          // needs no membership, and the friend meets the gate on entry.
+          await tgApi(cfg.botToken,"answerCallbackQuery",{callback_query_id:cb.id});
+          statsOf(cfg).invitesOpened++;
+          await this.saveCfg();
+          await showPanel(chatId,messageId,inviteMenuText(),inviteMenuKeyboard());
           return jsonResp({ok:true});
         }
         if(cbData==="menu:home"){
@@ -935,6 +1004,13 @@ export class GameRoom {
           await send(msg.chat.id,"این پنل فقط برای ادمین است.");
           return jsonResp({ok:true});
         }
+        if(/^\/invite(?:@[A-Za-z0-9_]+)?\s*$/.test(textIn)&&msg.chat.type==="private"){
+          statsOf(cfg).invitesOpened++;
+          await this.ensureWebhook(cfg,new URL(request.url).origin);
+          await this.saveCfg();
+          await send(msg.chat.id,inviteMenuText(),inviteMenuKeyboard());
+          return jsonResp({ok:true});
+        }
         const m=textIn.match(/^\/(?:start|menu)(?:@[A-Za-z0-9_]+)?(?:\s+([A-Za-z0-9]{4,16}))?\s*$/);
         if(m&&msg.chat.type==="private")statsOf(cfg).starts++;
         if(m&&msg.chat.type!=="private"){
@@ -957,7 +1033,7 @@ export class GameRoom {
                 const link=await issuePlay(cfg,msg.from.id,rec.room);
                 await this.saveCfg();
                 await send(msg.chat.id,"✅ عضویتت تأیید شد! با این دکمه وارد بازی شو:",
-                  {inline_keyboard:[[{text:"🎲 ورود به بازی",url:link}]]});
+                  entryKeyboard(link));
               }else{
                 await this.saveCfg();
                 await send(msg.chat.id,memberText(cfg,missing),
@@ -1293,5 +1369,7 @@ export { applyClick, freshGame, randomSeat, swapSeatData, normalizeChannelInput,
   panelText, mainKeyboard, listKeyboard, settingsKeyboard, ADMIN_ID,
   memberKeyboard, memberText, checkMembership, menuText, menuKeyboard, GAME_URL,
   newRoomCode, roomLink, inviteText, inviteKeyboard, invitePanelText, inlineInviteResult,
+  BOT_URL, SITE_URL, genericInviteText, inviteShareUrl, inviteMenuText, inviteMenuKeyboard,
+  entryKeyboard,
   broadcastTargets, broadcastDraftFromMessage, broadcastPayload,
   broadcastConfirmKeyboard };
