@@ -57,7 +57,7 @@ function randomSeat(){
   return (b[0]&1)?1:2;
 }
 function swapSeatData(data){
-  for(const key of ["tokens","names","seatSid"]){
+  for(const key of ["tokens","names","seatSid","seatSeen"]){
     const old=data[key]||{};const next={};
     if(old[2]!==undefined)next[1]=old[2];
     if(old[1]!==undefined)next[2]=old[1];
@@ -137,7 +137,10 @@ async function checkMembership(cfg,uid){
   cfg.memberCache=cfg.memberCache||{};
   const ck=uid+":"+ver;
   const hit=cfg.memberCache[ck];
-  if(hit&&Date.now()-hit.at<60000)return hit.missing;
+  // Only positive results are cached (for a minute). "Not a member" is
+  // never cached: someone who just joined and taps check again must
+  // get a fresh answer, not a stale refusal.
+  if(hit&&!hit.missing.length&&Date.now()-hit.at<60000)return hit.missing;
   const results=await Promise.all((cfg.channels||[]).map(async ch=>{
     const r=await tgApi(cfg.botToken,"getChatMember",{chat_id:ch.chatId,user_id:uid});
     const st=r&&r.ok&&r.result?r.result.status:null;
@@ -147,7 +150,7 @@ async function checkMembership(cfg,uid){
       error:r&&!r.ok?(r.description||"check failed"):null};
   }));
   const missing=results.filter(Boolean);
-  if(!missing.some(m=>m.error)){
+  if(!missing.length){
     cfg.memberCache[ck]={at:Date.now(),missing};
     const keys=Object.keys(cfg.memberCache);
     if(keys.length>1000)for(const k of keys.slice(0,keys.length-1000))delete cfg.memberCache[k];
@@ -169,14 +172,23 @@ async function issuePlay(cfg,uid,room){
     {exp:Date.now()+30*24*3600*1000,uid,ver:cfg.gateVersion||1};
   for(const k of Object.keys(cfg.playTokens))
     if(cfg.playTokens[k].exp<Date.now())delete cfg.playTokens[k];
+  // Keep at most a handful of live tokens per user so they do not pile
+  // up forever (a new one is issued on every online-game tap).
+  const mine=Object.keys(cfg.playTokens)
+    .filter(k=>cfg.playTokens[k].uid===uid)
+    .sort((a,b)=>cfg.playTokens[b].exp-cfg.playTokens[a].exp);
+  for(const k of mine.slice(5))delete cfg.playTokens[k];
   const base=room?("?room="+encodeURIComponent(room)+"&"):"?mode=online&";
-  return "https://hamedshahi5.github.io/morris/"+base+"play="+play+"&v=20261221";
+  return "https://hamedshahi5.github.io/morris/"+base+"play="+play+"&v=20261222";
 }
 async function playTokenOk(cfg,play){
   if(!play)return false;
   const rec=cfg.playTokens[await sha256hex(play)];
   if(!rec||rec.exp<Date.now())return false;
-  if(rec.ver!==(cfg.gateVersion||1))return false;
+  // No gate-version check: membership is re-verified just below, so
+  // adding/removing a channel or toggling the gate takes effect on its
+  // own. Invalidating every token on any panel change threw all
+  // verified players back to the gate at once, mid-game included.
   // Re-verify membership (cached 60s) so leaving a channel or adding
   // a new required channel takes effect quickly.
   const missing=await checkMembership(cfg,rec.uid);
@@ -332,8 +344,8 @@ function menuText(){
 function menuKeyboard(isAdmin){
   const rows=[
     [{text:"🌐 بازی آنلاین دونفره",callback_data:"play:online"}],
-    [{text:"👥 بازی دونفره",url:GAME_URL+"?mode=2p&v=20261221"},
-     {text:"🤖 بازی با هوش مصنوعی",url:GAME_URL+"?mode=ai&v=20261221"}]];
+    [{text:"👥 بازی دونفره",url:GAME_URL+"?mode=2p&v=20261222"},
+     {text:"🤖 بازی با هوش مصنوعی",url:GAME_URL+"?mode=ai&v=20261222"}]];
   if(isAdmin)rows.push([{text:"⚙️ پنل مدیریت",callback_data:"adm:home"}]);
   return {inline_keyboard:rows};
 }
@@ -350,7 +362,7 @@ function newRoomCode(){
   for(const b of a)code+=chars[b%chars.length];
   return code;
 }
-function roomLink(room){return GAME_URL+"?room="+room+"&v=20261221";}
+function roomLink(room){return GAME_URL+"?room="+room+"&v=20261222";}
 function inviteText(room){
   return "🎲 بیا دوز نه‌تایی (آسیاب) آنلاین بازی کنیم!\n"+
     "از دکمه‌ی زیر وارد بازی شو و منتظرم باش 👇";
@@ -485,7 +497,9 @@ export class GameRoom {
     swapSeatData(this.data);
     for(const ws of this.state.getWebSockets()){
       const a=ws.deserializeAttachment();
-      if(a&&(a.player===1||a.player===2)){
+      // Only the seat's live session changes colour; a stale tab must
+      // not be revived by the swap.
+      if(a&&(a.player===1||a.player===2)&&this.data.seatSid[3-a.player]===a.sid){
         a.player=3-a.player;
         try{ws.serializeAttachment(a);}catch(e){}
       }
@@ -496,6 +510,10 @@ export class GameRoom {
     for(const ws of this.state.getWebSockets()){
       const a=ws.deserializeAttachment();
       if(a&&(a.player===1||a.player===2)){
+        if(this.data.seatSid[a.player]!==a.sid){
+          try{ws.close(4001,"stale session");}catch(e){}
+          continue;
+        }
         try{ws.send(JSON.stringify({type:"welcome",you:a.player,swapped:!!swapped,...state}));}catch(e){}
       }
     }
@@ -603,7 +621,7 @@ export class GameRoom {
     }
     if(path==="/api/auth/check"&&request.method==="GET"){
       if(!gateEnabled(cfg))return jsonResp({ok:true,enabled:false});
-      if(!rateOk(cfg,"authcheck:"+clientIp,60,60000))
+      if(!rateOk(cfg,"authcheck:"+clientIp,120,60000))
         return jsonResp({error:"too many attempts"},429);
       const play=url.searchParams.get("play")||"";
       const okPlay=await playTokenOk(cfg,play);await this.saveCfg();
@@ -621,7 +639,7 @@ export class GameRoom {
       for(const b of a)code+=chars[b%chars.length];
       const room=/^[A-Z0-9]{4,12}$/.test(String(body.room||"").toUpperCase())
         ?String(body.room).toUpperCase():null;
-      cfg.nonces[code]={exp:now+5*60*1000,uid:null,room,done:false};
+      cfg.nonces[code]={exp:now+30*60*1000,uid:null,room,done:false};
       await this.saveCfg();
       return jsonResp({enabled:true,code,botUsername:cfg.botUsername,
         deepLink:"https://t.me/"+cfg.botUsername+"?start="+code,
@@ -714,8 +732,11 @@ export class GameRoom {
             return jsonResp({ok:true});
           }
           const missing=await checkMembership(cfg,cb.from.id);
-          if(!missing.length&&code&&cfg.nonces[code]&&cfg.nonces[code].exp>Date.now()
-             &&!cfg.nonces[code].done){
+          // Even if the code expired while the guest was joining the
+          // channel, a verified member still gets the entry link to
+          // the friend's room — otherwise they land in the main menu,
+          // create their own room, and both wait alone.
+          if(!missing.length&&code&&cfg.nonces[code]&&!cfg.nonces[code].done){
             cfg.nonces[code].uid=cb.from.id;cfg.nonces[code].done=true;
             const link=await issuePlay(cfg,cb.from.id,cfg.nonces[code].room);
             await this.saveCfg();
@@ -791,6 +812,7 @@ export class GameRoom {
             "یادآوری: ربات باید ادمین کانال باشد.\nبرای لغو /cancel را بزن.",
             {inline_keyboard:[[{text:"⬅️ بازگشت",callback_data:"adm:home"}]]});
         }else if(data.startsWith("adm:del:")){
+          cfg.adminAwait=null;cfg.broadcastDraft=null;
           const id=data.slice(8);
           const before=(cfg.channels||[]).length;
           cfg.channels=(cfg.channels||[]).filter(x=>String(x.chatId)!==id);
@@ -825,21 +847,29 @@ export class GameRoom {
               panelText(cfg),mainKeyboard());
           }else{
             await showPanel(chatId,messageId,"📣 در حال ارسال…",mainKeyboard());
-            const res=await sendBroadcast(cfg,draft);
-            await this.saveCfg();
-            await send(chatId,
-              "📣 ارسال همگانی تمام شد ✅\n"+
-              "گیرنده: "+res.total+" نفر\n"+
-              "موفق: "+res.sent+"\nناموفق: "+res.failed+
-              (res.failed?"\n(ناموفق معمولاً یعنی کاربر ربات را بلاک کرده.)":""),
-              mainKeyboard());
+            // Send in the background: holding the webhook response open
+            // for the whole broadcast breaks as the user list grows
+            // (Telegram redelivery, cut-off sends, no report).
+            const job=(async()=>{
+              const res=await sendBroadcast(cfg,draft);
+              await this.saveCfg();
+              await send(chatId,
+                "📣 ارسال همگانی تمام شد ✅\n"+
+                "گیرنده: "+res.total+" نفر\n"+
+                "موفق: "+res.sent+"\nناموفق: "+res.failed+
+                (res.failed?"\n(ناموفق معمولاً یعنی کاربر ربات را بلاک کرده.)":""),
+                mainKeyboard());
+            })();
+            if(this.state.waitUntil)this.state.waitUntil(job);else await job;
           }
         }else if(data==="adm:stats"){
           cfg.adminAwait=null;cfg.broadcastDraft=null;await this.saveCfg();
           await showPanel(chatId,messageId,statsText(cfg),mainKeyboard());
         }else if(data==="adm:settings"){
+          cfg.adminAwait=null;cfg.broadcastDraft=null;await this.saveCfg();
           await showPanel(chatId,messageId,settingsText(cfg),settingsKeyboard(cfg));
         }else if(data==="adm:toggle"){
+          cfg.adminAwait=null;cfg.broadcastDraft=null;
           cfg.gateOn=cfg.gateOn===false?true:false;
           bumpGate(cfg);
           await this.saveCfg();
@@ -852,8 +882,11 @@ export class GameRoom {
       if(msg&&msg.from&&msg.chat){
         const isAdmin=msg.from.id===ADMIN_ID&&msg.chat.type==="private";
         // Admin is composing a broadcast after pressing the panel button.
+        // Commands (/admin, /start, ...) are never broadcast text: they
+        // fall through to their handlers, which clear the compose state.
+        const isCommand=typeof msg.text==="string"&&msg.text.trim().startsWith("/");
         if(isAdmin&&cfg.adminAwait&&cfg.adminAwait.action==="broadcast"
-           &&cfg.adminAwait.exp>Date.now()){
+           &&cfg.adminAwait.exp>Date.now()&&!isCommand){
           if(typeof msg.text==="string"&&/^\/cancel\b/.test(msg.text.trim())){
             cfg.adminAwait=null;cfg.broadcastDraft=null;await this.saveCfg();
             await send(msg.chat.id,"ارسال همگانی لغو شد؛ چیزی فرستاده نشد.\n\n"+
@@ -873,6 +906,16 @@ export class GameRoom {
         }
         if(typeof msg.text!=="string")return jsonResp({ok:true});
         const textIn=msg.text.trim();
+        // Compose state expired while the admin was typing: say so
+        // instead of silently swallowing the message.
+        if(isAdmin&&cfg.adminAwait&&cfg.adminAwait.exp<=Date.now()
+           &&!textIn.startsWith("/")){
+          cfg.adminAwait=null;cfg.broadcastDraft=null;await this.saveCfg();
+          await send(msg.chat.id,
+            "⏰ مهلت آن کار تمام شده بود و این پیام جایی ارسال نشد.\n"+
+            "از پنل مدیریت دوباره شروع کن.",mainKeyboard());
+          return jsonResp({ok:true});
+        }
         // Admin is typing a channel id after pressing "add channel".
         if(isAdmin&&cfg.adminAwait&&cfg.adminAwait.action==="add_channel"
            &&cfg.adminAwait.exp>Date.now()&&!textIn.startsWith("/")){
@@ -892,7 +935,7 @@ export class GameRoom {
           await send(msg.chat.id,"این پنل فقط برای ادمین است.");
           return jsonResp({ok:true});
         }
-        const m=textIn.match(/^\/(?:start|menu)(?:\s+([A-Za-z0-9]{4,16}))?/);
+        const m=textIn.match(/^\/(?:start|menu)(?:@[A-Za-z0-9_]+)?(?:\s+([A-Za-z0-9]{4,16}))?\s*$/);
         if(m&&msg.chat.type==="private")statsOf(cfg).starts++;
         if(m&&msg.chat.type!=="private"){
           await send(msg.chat.id,"برای بازی، در چت خصوصی ربات /start را بزن 🎲");
@@ -903,7 +946,10 @@ export class GameRoom {
           const rec=code?cfg.nonces[code]:null;
           if(gateEnabled(cfg)){
             await this.ensureWebhook(cfg,new URL(request.url).origin);
-            if(rec&&rec.exp>Date.now()){
+            if(rec){
+              // An expired code still carries the friend's room: a
+              // verified member gets that room's entry link instead of
+              // being dropped into the main menu (see chk handler).
               rec.uid=msg.from.id;
               const missing=await checkMembership(cfg,msg.from.id);
               if(!missing.length&&!rec.done){
@@ -921,13 +967,19 @@ export class GameRoom {
               // Plain /start (or expired code): check membership first;
               // members go straight to the confirmed message + play button.
               const missing=await checkMembership(cfg,msg.from.id);
+              await this.saveCfg();
               await send(msg.chat.id,memberText(cfg,missing),
                 memberKeyboard(cfg,"",isAdmin,missing));
             }
           }else{
             await this.ensureWebhook(cfg,new URL(request.url).origin);
+            await this.saveCfg();
             await send(msg.chat.id,menuText(),menuKeyboard(isAdmin));
           }
+        }else{
+          // Persist noteUser for plain messages too, so the broadcast
+          // list and stats survive DO eviction.
+          await this.saveCfg();
         }
       }
       return jsonResp({ok:true});
@@ -1014,8 +1066,15 @@ export class GameRoom {
     await this.load();
     // A seat held by someone who never got an opponent expires after
     // 2 hours of inactivity, so a guessed/leaked code cannot lock the
-    // real guest out forever.
-    if(!(this.data.tokens[1]&&this.data.tokens[2])
+    // real guest out forever. Never expire the seat of someone who is
+    // still connected and waiting: their pings keep the room alive,
+    // and the guest arriving must not evict the waiting creator.
+    const seatLive=[1,2].some(p=>this.data.tokens[p]&&
+      this.state.getWebSockets().some(ws=>{
+        const a=ws.deserializeAttachment();
+        return a&&a.player===p&&this.data.seatSid[p]===a.sid;
+      }));
+    if(!(this.data.tokens[1]&&this.data.tokens[2])&&!seatLive
        &&Date.now()-this.data.lastActivity>2*3600*1000
        &&this.data.tokens[1]!==token&&this.data.tokens[2]!==token){
       this.data.tokens={};this.data.names={};this.data.seatSid={};
@@ -1038,10 +1097,17 @@ export class GameRoom {
       return new Response("room full",{status:this.data.joinFails.length>30?429:403});
     }
     if(rawName)this.data.names[player]=rawName;
+    if(newPairing){
+      // A new opponent is a new conversation: the previous pair's chat
+      // is neither theirs to read nor coloured for them.
+      this.data.chat=[];
+    }
     // Each seat has exactly one live session: a newer connection (or a
     // leave) invalidates older tabs, which can no longer act.
     const sid=randToken(12);
     this.data.seatSid[player]=sid;
+    this.data.seatSeen=this.data.seatSeen||{};
+    this.data.seatSeen[player]=Date.now();
     // A fresh pairing in a room that already hosted a pair (someone left
     // and a new opponent arrived): flip a coin for colours so the player
     // who stayed is not gold forever. The board is fresh after a leave.
@@ -1081,11 +1147,24 @@ export class GameRoom {
     if(typeof raw!=="string"||raw.length>4096)return;
     let msg;try{msg=JSON.parse(raw);}catch(e){return;}
     if(!msg||typeof msg!=="object"||typeof msg.type!=="string")return;
-    if(msg.type==="ping"){try{ws.send(JSON.stringify({type:"pong"}));}catch(e){}return;}
+    if(msg.type==="ping"){
+      try{ws.send(JSON.stringify({type:"pong"}));}catch(e){}
+      // A waiting player's pings keep their seat alive (throttled save).
+      this.data.seatSeen=this.data.seatSeen||{};
+      this.data.seatSeen[a.player]=Date.now();
+      if(Date.now()-this.data.lastActivity>60000){this.touch();await this.save();}
+      return;
+    }
     if(msg.type==="click"){
       if(!this.data.tokens[1]||!this.data.tokens[2])return; // wait for opponent
+      const boardBefore=this.data.game.board.join();
       if(applyClick(this.data.game,a.player,msg.i)){
-        this.data.resetReq=null;this.touch();
+        // Merely selecting a piece must not silently cancel the
+        // opponent's restart request — only a real board change does.
+        // Otherwise accepting turns into a fresh request and the
+        // restart button looks broken.
+        if(this.data.game.board.join()!==boardBefore)this.data.resetReq=null;
+        this.touch();
         await this.save();this.broadcast();
       }
       return;
@@ -1140,8 +1219,19 @@ export class GameRoom {
       a.resetTimes.push(now);try{ws.serializeAttachment(a);}catch(e){}
       const g=this.data.game;
       const fresh=!g.board.some(v=>v!==0);
-      const opponentPresent=!!this.data.tokens[3-a.player];
-      const req=this.data.resetReq&&Date.now()-(this.data.resetReq.at||0)<120000?this.data.resetReq:null;
+      // An opponent who closed the tab keeps their token, so consent
+      // could never arrive and the room was stuck. If they have been
+      // offline for a few minutes, restart no longer needs consent.
+      const opp=3-a.player;
+      const oppOnline=this.state.getWebSockets().some(s2=>{
+        const a2=s2.deserializeAttachment();
+        return a2&&a2.player===opp&&this.data.seatSid[opp]===a2.sid;
+      });
+      const oppSeen=(this.data.seatSeen||{})[opp];
+      const oppLongGone=!!this.data.tokens[opp]&&!oppOnline
+        &&typeof oppSeen==="number"&&now-oppSeen>3*60*1000;
+      const opponentPresent=!!this.data.tokens[opp]&&!oppLongGone;
+      const req=this.data.resetReq&&Date.now()-(this.data.resetReq.at||0)<600000?this.data.resetReq:null;
       let swapped=false;
       if(fresh||g.winner||!opponentPresent||(req&&req.by===3-a.player)){
         // No game to protect, game over, alone, or the opponent asked
@@ -1160,8 +1250,17 @@ export class GameRoom {
       if(swapped)this.welcomeAll(true);else this.broadcast();
     }
   }
-  async webSocketClose(ws){await this.load();this.broadcast(ws);}
-  async webSocketError(ws){await this.load();this.broadcast(ws);}
+  async webSocketClose(ws){await this.noteDisconnect(ws);this.broadcast(ws);}
+  async webSocketError(ws){await this.noteDisconnect(ws);this.broadcast(ws);}
+  async noteDisconnect(ws){
+    await this.load();
+    const a=ws.deserializeAttachment();
+    if(a&&(a.player===1||a.player===2)&&this.data.seatSid[a.player]===a.sid){
+      this.data.seatSeen=this.data.seatSeen||{};
+      this.data.seatSeen[a.player]=Date.now();
+      await this.save();
+    }
+  }
 }
 
 export default {
