@@ -9,7 +9,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="morris-version" content="2026-12-21-web-clean">
+<meta name="morris-version" content="2026-12-22-ai-levels">
 <meta property="og:type" content="website">
 <meta property="og:title" content="دوز نه‌تایی | Nine Men's Morris">
 <meta property="og:description" content="آنلاین با دوستت بازی کن؛ لینک دعوت بفرست و شروع کنید.">
@@ -82,6 +82,7 @@ body.onlineStarted #chatRow{position:fixed;bottom:calc(14px + var(--kb));transit
 .guide{color:var(--muted);font-size:14px;background:#0f0f12;border:1px dashed #3a3524;border-radius:12px;padding:10px 14px;margin:10px 0}
 .guide b{color:var(--gold2)}
 #gateMsg{text-align:center;min-height:24px;color:var(--gold2)}
+#aiLevelBar{display:none;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap;margin-bottom:12px}#aiLevelBar.show{display:flex}#aiLevelBar .lvlLabel{color:var(--muted);font-size:14px}#aiLevelBar button{padding:7px 16px;font-size:15px}
 .soundBtn{position:fixed;top:14px;inset-inline-end:82px;width:56px;height:56px;border-radius:50%;background:linear-gradient(145deg,#f3d27a,#d4af37 55%,#a97f1f);border:2px solid #f3d27a;box-shadow:0 4px 16px rgba(212,175,55,.45);cursor:pointer;z-index:20;display:flex;align-items:center;justify-content:center;padding:0}</style>
 </head>
 <body>
@@ -89,6 +90,7 @@ body.onlineStarted #chatRow{position:fixed;bottom:calc(14px + var(--kb));transit
 <div class="sub" id="subtitle">سه مهره در یک ردیف بچین و مهره‌ی حریف را حذف کن</div>
 <button id="langBtn" style="margin-bottom:14px">English</button>
 <button id="retryBtn"></button>
+<div id="aiLevelBar"><span class="lvlLabel" id="lvlLabel"></span><button id="lvlEasy"></button><button id="lvlMedium"></button><button id="lvlHard"></button></div>
 <div id="statusRow"><div id="status"></div><button id="resetBtn" aria-label="شروع دوباره" title="شروع دوباره">↻</button></div>
 <svg id="board" viewBox="0 0 700 700" role="img" aria-label="Nine Men's Morris board"></svg>
 <div class="score">
@@ -126,10 +128,10 @@ const POS=[[0,0],[3,0],[6,0],[1,1],[3,1],[5,1],[2,2],[3,2],[4,2],[0,3],[1,3],[2,
 const ADJ=[[1,9],[0,2,4],[1,14],[4,10],[1,3,5,7],[4,13],[7,11],[4,6,8],[7,12],[0,10,21],[3,9,11,18],[6,10,15],[8,13,17],[5,12,14,20],[2,13,23],[11,16],[15,17,19],[12,16],[10,19],[16,18,20,22],[13,19],[9,22],[19,21,23],[14,22]];
 const MILLS=[[0,1,2],[3,4,5],[6,7,8],[9,10,11],[12,13,14],[15,16,17],[18,19,20],[21,22,23],[0,9,21],[3,10,18],[6,11,15],[1,4,7],[16,19,22],[8,12,17],[5,13,20],[2,14,23]];
 const T={
- fa:{dir:"rtl",title:"دوز نه‌تایی",sub:"سه مهره در یک ردیف بچین و مهره‌ی حریف را حذف کن",ai:"🤖 بازی با هوش مصنوعی",two:"👥 دونفره",online:"🌐 آنلاین دونفره",wait:"منتظر حریفیم…",oppGone:"حریف قطع شد؛ منتظر برگشتنشیم…",reconnecting:"اتصالت قطع شد؛ دارم خودکار دوباره وصل می‌شم…",youOnline:"تو",opp:"حریف",reset:"شروع دوباره",resetAccept:"قبول شروع دوباره؟",resetReqOpp:"حریف درخواست شروع دوباره داده",resetWaiting:"منتظر قبول حریف",p1:"طلایی",p2:"مشکی",you:"تو (طلایی)",cpu:"هوش مصنوعی (مشکی)",
+ fa:{dir:"rtl",title:"دوز نه‌تایی",sub:"سه مهره در یک ردیف بچین و مهره‌ی حریف را حذف کن",ai:"🤖 بازی با هوش مصنوعی",two:"👥 دونفره",online:"🌐 آنلاین دونفره",wait:"منتظر حریفیم…",oppGone:"حریف قطع شد؛ منتظر برگشتنشیم…",reconnecting:"اتصالت قطع شد؛ دارم خودکار دوباره وصل می‌شم…",youOnline:"تو",opp:"حریف",reset:"شروع دوباره",resetAccept:"قبول شروع دوباره؟",resetReqOpp:"حریف درخواست شروع دوباره داده",resetWaiting:"منتظر قبول حریف",p1:"طلایی",p2:"مشکی",you:"تو (طلایی)",cpu:"هوش مصنوعی (مشکی)",lvl:"سطح هوش مصنوعی:",easy:"آسان",medium:"متوسط",hard:"سخت",
    place:p=>`${p}: یک مهره بگذار`,move:p=>`${p}: مهره‌ات را حرکت بده`,fly:p=>`${p}: فقط سه مهره داری؛ به هر خانه‌ی خالی بپر`,remove:p=>`${p}: دوز شد! یک مهره‌ی حریف را حذف کن`,win:p=>`🏆 ${p} برنده شد!`,draw:"🤝 مساوی شد؛ ۱۰۰ حرکت بدون حذف مهره",thinking:"هوش مصنوعی دارد فکر می‌کند…",
    foot:"ساخته‌شده با وایب‌کدینگ ✨",leave:"خروج",chatPh:"پیام بنویس…",send:"ارسال",newMsg:"پیام تازه ↓",typing:n=>n+" داره می‌نویسه…",nameTitle:"اسمت چیه؟",namePh:"نام تو",startGame:"شروع بازی",back:"بازگشت",player:"بازیکن",connFail:"اتصال برقرار نشد؛ شاید اتاق پر باشد یا اینترنت قطع است.",retry:"تلاش دوباره",helpTitle:"راهنمای بازی",helpClose:"بستن",helpBody:"<p>هر بازیکن ۹ مهره دارد. اول مهره‌ها را یکی‌یکی روی نقطه‌ها بگذارید.</p><p>هر وقت سه مهره‌ی خودت را در یک ردیف چیدی (دوز)، یک مهره از حریف بردار؛ مهره‌ای که خودش در دوز است فقط وقتی برداشته می‌شود که مهره‌ی آزاد دیگری نباشد.</p><p>بعد از چیدن همه‌ی مهره‌ها، نوبتی مهره‌ات را به نقطه‌ی خالیِ کنارش حرکت بده. وقتی فقط سه مهره برایت ماند، می‌توانی به هر نقطه‌ی خالی پرواز کنی.</p><p>برنده کسی است که حریفش را به دو مهره برساند یا راه حرکتش را ببندد.</p>"},
- en:{dir:"ltr",title:"Nine Men's Morris",sub:"Form a mill of three to remove an opponent's piece",ai:"🤖 Play vs AI",two:"👥 Two players",online:"🌐 Online 2P",wait:"Waiting for opponent…",oppGone:"Opponent disconnected; waiting for them to return…",reconnecting:"Your connection dropped; reconnecting automatically…",youOnline:"You",opp:"Opponent",reset:"New game",resetAccept:"Accept restart?",resetReqOpp:"Opponent asked to restart",resetWaiting:"Waiting for opponent to accept",p1:"Gold",p2:"Black",you:"You (Gold)",cpu:"AI (Black)",
+ en:{dir:"ltr",title:"Nine Men's Morris",sub:"Form a mill of three to remove an opponent's piece",ai:"🤖 Play vs AI",two:"👥 Two players",online:"🌐 Online 2P",wait:"Waiting for opponent…",oppGone:"Opponent disconnected; waiting for them to return…",reconnecting:"Your connection dropped; reconnecting automatically…",youOnline:"You",opp:"Opponent",reset:"New game",resetAccept:"Accept restart?",resetReqOpp:"Opponent asked to restart",resetWaiting:"Waiting for opponent to accept",p1:"Gold",p2:"Black",you:"You (Gold)",cpu:"AI (Black)",lvl:"AI level:",easy:"Easy",medium:"Medium",hard:"Hard",
    place:p=>`${p}: place a piece`,move:p=>`${p}: move a piece`,fly:p=>`${p}: only three left — fly to any empty point`,remove:p=>`${p}: mill! Remove an opponent's piece`,win:p=>`🏆 ${p} wins!`,draw:"🤝 Draw — 100 moves without a capture",thinking:"AI is thinking…",
    foot:"Built with vibe coding ✨",leave:"Leave",chatPh:"Type a message…",send:"Send",newMsg:"New message ↓",typing:n=>n+" is typing…",nameTitle:"What's your name?",namePh:"Your name",startGame:"Start game",back:"Back",player:"Player",connFail:"Could not connect — the room may be full, or the connection is down.",retry:"Try again",helpTitle:"How to play",helpClose:"Close",helpBody:"<p>Each player has 9 pieces. First, place them one by one on the points.</p><p>Whenever you line up three of your pieces (a mill), remove one opponent piece. A piece inside a mill can only be taken when no free piece remains.</p><p>After all pieces are placed, take turns moving a piece to an adjacent empty point. With only three pieces left, you can fly to any empty point.</p><p>You win by reducing your opponent to two pieces or blocking all their moves.</p>"}
 };
@@ -137,6 +139,7 @@ const memStore={};
 function storeGet(k){try{return localStorage.getItem(k);}catch(e){return k in memStore?memStore[k]:null;}}
 function storeSet(k,v){memStore[k]=v;try{localStorage.setItem(k,v);}catch(e){}}
 let lang=storeGet("morris-lang")==="en"?"en":"fa", vsAI=true, online=false, myPlayer=0, ws=null, oppJoined=false, oppOnline=false;
+let aiLevel=["easy","medium","hard"].includes(storeGet("morris-ai-level"))?storeGet("morris-ai-level"):"medium";
 let myName=storeGet("morris-name")||"", oppName="", chatMsgs=[], typingUntil=0, pendingRoom=null;
 let reconnecting=false, reconnectTimer=null, reconnectDelay=1000, pingTimer=null, onlineRoom="", onlineToken="";
 let welcomed=false, preWelcomeFails=0, connFailed=false;
@@ -258,14 +261,26 @@ function search(state,p,depth,alpha=-Infinity,beta=Infinity){
   if(p===2){let best=-Infinity;for(const m of moves){best=Math.max(best,search(applyMove(state,p,m),1,depth-1,alpha,beta));alpha=Math.max(alpha,best);if(beta<=alpha)break;}return best;}
   let best=Infinity;for(const m of moves){best=Math.min(best,search(applyMove(state,p,m),2,depth-1,alpha,beta));beta=Math.min(beta,best);if(beta<=alpha)break;}return best;
 }
+const AI_LEVELS={
+  easy:{depth:1,noise:200,random:0.4},
+  medium:{depth:2,noise:40,random:0.08},
+  hard:{depth:3,noise:4,random:0}
+};
+function chooseAiMove(state,moves,level){
+  const cfg=AI_LEVELS[level]||AI_LEVELS.medium;
+  if(Math.random()<cfg.random)return moves[Math.floor(Math.random()*moves.length)];
+  const flying=state.place[0]===0&&state.place[1]===0&&
+    state.b.filter(v=>v===1).length===3&&state.b.filter(v=>v===2).length===3;
+  const depth=flying?Math.min(cfg.depth,2):cfg.depth;
+  let best=-Infinity,cands=[];
+  for(const m of moves){const s=search(applyMove(state,2,m),1,depth-1)+(Math.random()*2-1)*cfg.noise;
+    if(s>best+0.001){best=s;cands=[m];}else if(Math.abs(s-best)<=0.001)cands.push(m);}
+  return cands[Math.floor(Math.random()*cands.length)];
+}
 function aiMove(){
   const state={b:board.slice(),place:toPlace.slice()};
   const moves=legalMoves(board,2,toPlace[1]); if(!moves.length){winner=1;playWinLose(1);render();return;}
-  const depth=(toPlace[0]===0&&toPlace[1]===0&&count(1)===3&&count(2)===3)?2:3;
-  let best=-Infinity,cands=[];
-  for(const m of moves){const s=search(applyMove(state,2,m),1,depth-1)+Math.random()*4;
-    if(s>best+0.001){best=s;cands=[m];}else if(Math.abs(s-best)<=0.001)cands.push(m);}
-  const m=cands[Math.floor(Math.random()*cands.length)];
+  const m=chooseAiMove(state,moves,aiLevel);
   const next=applyMove(state,2,m);board=next.b;toPlace=next.place;selected=null;mustRemove=false;
   sfx.place();if(m.remove!==null){sfx.mill();buzz([25,40,25]);setTimeout(()=>{sfx.capture();buzz(45);},180);}
   finishTurn(m.remove!==null);
@@ -318,12 +333,13 @@ function click(i){
     board[selected]=0;board[i]=turn;sfx.place();afterAction(i);return;}
   if(selected!==null&&board[i]===0){selected=null;render();}
 }
-function pname(p){const t=T[lang];if(online){const n=p===myPlayer?myName:oppName;return (n||(p===myPlayer?t.youOnline:t.opp))+" ("+(p===1?t.p1:t.p2)+")";}return vsAI?(p===1?t.you:t.cpu):(p===1?t.p1:t.p2);}
+function pname(p){const t=T[lang];if(online){const n=p===myPlayer?myName:oppName;return (n||(p===myPlayer?t.youOnline:t.opp))+" ("+(p===1?t.p1:t.p2)+")";}return vsAI?(p===1?t.you:t.cpu+" • "+t[aiLevel]):(p===1?t.p1:t.p2);}
 function render(){
   document.body.classList.toggle("onlineStarted",online);
   document.body.classList.toggle("waitingOpp",online&&!oppJoined);document.body.classList.toggle("connFailed",online&&connFailed);
   const t=T[lang];document.documentElement.lang=lang;document.documentElement.dir=t.dir;
   document.getElementById("title").textContent=t.title;document.getElementById("subtitle").textContent=t.sub;{const acc=online&&myPlayer&&resetReqBy&&resetReqBy!==myPlayer;resetBtn.textContent=acc?"✓ "+t.resetAccept:"↻";resetBtn.classList.toggle("accept",!!acc);resetBtn.classList.toggle("waiting",!!(online&&resetReqBy&&resetReqBy===myPlayer));resetBtn.title=acc?t.resetAccept:t.reset;resetBtn.setAttribute("aria-label",resetBtn.title);}langBtn.textContent=lang==="fa"?"English":"فارسی";foot.textContent=t.foot;
+  {const bar=document.getElementById("aiLevelBar");bar.classList.toggle("show",vsAI&&!online);document.getElementById("lvlLabel").textContent=t.lvl;for(const lv of["easy","medium","hard"]){const b=document.getElementById("lvl"+lv[0].toUpperCase()+lv.slice(1));b.textContent=t[lv];b.classList.toggle("on",aiLevel===lv);b.setAttribute("aria-pressed",aiLevel===lv?"true":"false");}}
   document.getElementById("leaveBtn").textContent=t.leave;
   document.getElementById("chatInput").placeholder=t.chatPh;
   document.getElementById("chatSend").textContent=t.send;
@@ -720,12 +736,19 @@ document.getElementById("gateBotBtn").onclick=async()=>{
     }
   },2000);
 };
+for(const lv of["easy","medium","hard"]){
+  document.getElementById("lvl"+lv[0].toUpperCase()+lv.slice(1)).onclick=()=>{
+    aiLevel=lv;storeSet("morris-ai-level",lv);render();
+  };
+}
 reset();
 // Bot main-menu buttons open the page with the chosen mode; the web
 // page itself is only for playing.
 const startParams=new URLSearchParams(location.search);
 const startRoom=startParams.get("room");
 const startMode=(startParams.get("mode")||"").toLowerCase();
+const startLevel=(startParams.get("level")||"").toLowerCase();
+if(["easy","medium","hard"].includes(startLevel)){aiLevel=startLevel;storeSet("morris-ai-level",startLevel);}
 const startPlay=startParams.get("play");
 if(startPlay){
   storeSet("morris-play-token",startPlay);
