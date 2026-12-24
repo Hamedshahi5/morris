@@ -344,13 +344,15 @@ function menuText(){
     "🌐 آنلاین دونفره: با لینک دعوت با دوستت بازی کن.\n"+
     "👥 دونفره: دو نفر روی یک گوشی.\n"+
     "🤖 بازی با هوش مصنوعی: تمرین با کامپیوتر.\n"+
+    "🧠 هوش مصنوعی واقعی: با یک مدل زبانی واقعی بازی و چت کن.\n"+
     "📨 دعوت دوست: بازی را برای دوست‌هایت بفرست تا آن‌ها هم بیایند.";
 }
 function menuKeyboard(isAdmin){
   const rows=[
     [{text:"🌐 بازی آنلاین دونفره",callback_data:"play:online"}],
     [{text:"👥 بازی دونفره",url:GAME_URL+"?mode=2p&v=20261222i"},
-     {text:"🤖 بازی با هوش مصنوعی",url:GAME_URL+"?mode=ai&v=20261222i"}],
+     {text:"🤖 بازی با هوش مصنوعی",url:GAME_URL+"?mode=ai&v=20261224a"}],
+    [{text:"🧠 هوش مصنوعی واقعی (بازی + چت)",url:GAME_URL+"?mode=llm&v=20261224a"}],
     [{text:"📨 دعوت دوست",callback_data:"invite:menu"},
      {text:"🌐 سایت معرفی بازی",url:SITE_URL}]];
   if(isAdmin)rows.push([{text:"⚙️ پنل مدیریت",callback_data:"adm:home"}]);
@@ -1339,6 +1341,154 @@ export class GameRoom {
   }
 }
 
+// ---- Real-AI opponent (Workers AI, free daily allowance, no card) ----
+// A conversational LLM plays Black and chats during the game. The
+// server recomputes the legal moves itself and only lets the model
+// pick one of them by index, so the model can never play illegally.
+// When the free daily allowance runs out the endpoint answers 503 and
+// the page falls back to the built-in engine, so the game never breaks.
+const LLM_MODELS=["@cf/meta/llama-3.1-8b-instruct-fast",
+  "@cf/meta/llama-3.1-8b-instruct-fp8-fast"];
+const llmRates=new Map();
+function llmRateOk(ip){
+  const now=Date.now();
+  const arr=(llmRates.get(ip)||[]).filter(t=>now-t<60000);
+  if(arr.length>=24){llmRates.set(ip,arr);return false;}
+  arr.push(now);llmRates.set(ip,arr);
+  if(llmRates.size>2000)for(const k of [...llmRates.keys()].slice(0,1000))llmRates.delete(k);
+  return true;
+}
+function llmLegalMoves(board,toPlace){
+  const p=2,moves=[];
+  if(toPlace[1]>0){for(let i=0;i<24;i++)if(board[i]===0)moves.push({from:null,to:i});}
+  else for(let i=0;i<24;i++)if(board[i]===p)
+    for(const to of destinations({board,toPlace},p,i))moves.push({from:i,to});
+  const out=[];
+  for(const m of moves){const nb=board.slice();if(m.from!==null)nb[m.from]=0;nb[m.to]=p;
+    if(inMill(nb,m.to,p)){for(const r of removable(nb,1))out.push({...m,remove:r});}
+    else out.push({...m,remove:null});}
+  return out;
+}
+function llmBoardText(board,toPlace){
+  const sym=v=>v===1?"G":v===2?"B":".";
+  const rows=[[0,1,2],[3,4,5],[6,7,8],[9,10,11],[12,13,14],[15,16,17],[18,19,20],[21,22,23]];
+  let s="Points 0-23. G = human (gold), B = you (black), . = empty.\n";
+  for(const r of rows)s+=r.map(i=>i+":"+sym(board[i])).join("  ")+"\n";
+  s+="Pieces still to place: human "+toPlace[0]+", you "+toPlace[1]+".\n";
+  s+="Mills (three in a row lets you remove a human piece): "+
+    MILLS.map(m=>m.join("-")).join(", ");
+  return s;
+}
+function llmMoveText(m){
+  let s=m.from===null?("place on "+m.to):("move "+m.from+" -> "+m.to);
+  if(m.remove!==null)s+=" and remove human piece on "+m.remove;
+  return s;
+}
+function llmCleanSay(v,lang){
+  let s=String(v||"").replace(/[\u0000-\u001f<>]/g," ").replace(/\s+/g," ").trim().slice(0,160);
+  return s;
+}
+function llmParseJson(text){
+  if(!text)return null;
+  const m=String(text).match(/\{[\s\S]*\}/);
+  if(!m)return null;
+  try{return JSON.parse(m[0]);}catch(e){}
+  // Tolerate trailing commas / single quotes from small models.
+  try{return JSON.parse(m[0].replace(/,\s*([}\]])/g,"$1"));}catch(e){return null;}
+}
+async function llmRun(env,messages,maxTokens){
+  let lastErr=null;
+  for(const model of LLM_MODELS){
+    try{
+      const out=await Promise.race([
+        env.AI.run(model,{messages,max_tokens:maxTokens,temperature:0.8}),
+        new Promise((_,rej)=>setTimeout(()=>rej(new Error("timeout")),20000))]);
+      const text=out&&(out.response||(out.choices&&out.choices[0]&&
+        out.choices[0].message&&out.choices[0].message.content));
+      if(text)return String(text);
+      lastErr=new Error("empty");
+    }catch(e){lastErr=e;}
+  }
+  throw lastErr||new Error("ai unavailable");
+}
+function llmPersona(lang){
+  return lang==="en"
+    ?"You are a playful real AI opponent in Nine Men's Morris, playing Black against a human (Gold). You chat in short, friendly English, tease lightly, never insult, and always try to win: form mills, block the human's mills, and take pieces when you can."
+    :"تو یک حریف هوش مصنوعی واقعی و شوخ‌طبع در بازی دوز نه‌تایی (آسیاب) هستی و مهره‌های مشکی دست توست؛ حریفت انسان است و طلایی بازی می‌کند. فارسیِ خودمانی و کوتاه حرف بزن، کمی کری بخوان ولی بی‌ادبی نکن. برای بردن بازی کن: دوز بساز، جلوی دوز حریف را بگیر و هر وقت شد مهره‌اش را بردار.";
+}
+async function handleLlm(request,env){
+  if(request.method==="OPTIONS")return new Response(null,{status:204,headers:CORS});
+  if(request.method!=="POST")return jsonResp({error:"method"},405);
+  if(!env.AI)return jsonResp({error:"ai_unavailable"},503);
+  const ip=request.headers.get("CF-Connecting-IP")||"unknown";
+  if(!llmRateOk(ip))return jsonResp({error:"rate_limited"},429);
+  const raw=await request.text().catch(()=>"");
+  if(raw.length>16384)return jsonResp({error:"body too large"},413);
+  let body={};try{body=JSON.parse(raw||"{}");}catch(e){}
+  if(!body||typeof body!=="object"||Array.isArray(body))body={};
+  const lang=body.lang==="en"?"en":"fa";
+  const board=Array.isArray(body.board)&&body.board.length===24&&
+    body.board.every(v=>v===0||v===1||v===2)?body.board:null;
+  const toPlace=Array.isArray(body.toPlace)&&body.toPlace.length===2&&
+    body.toPlace.every(v=>Number.isInteger(v)&&v>=0&&v<=9)?body.toPlace:null;
+  if(!board||!toPlace)return jsonResp({error:"bad state"},400);
+  const history=(Array.isArray(body.history)?body.history:[]).slice(-8)
+    .filter(e=>e&&typeof e.text==="string")
+    .map(e=>({role:e.from===2?"assistant":"user",
+      content:String(e.text).slice(0,200)}));
+  const stateText=llmBoardText(board,toPlace);
+  try{
+    if(body.kind==="chat"){
+      const msg=String(body.message||"").trim().slice(0,300);
+      if(!msg)return jsonResp({error:"empty"},400);
+      const text=await llmRun(env,[
+        {role:"system",content:llmPersona(lang)+
+          "\nCurrent game:\n"+stateText+
+          "\nReply to the human's chat message in at most two short sentences, in character. Plain text only, no JSON."},
+        ...history,{role:"user",content:msg}],140);
+      const say=llmCleanSay(text.replace(/^["«]|["»]$/g,""),lang).slice(0,300);
+      if(!say)return jsonResp({error:"ai_unavailable"},503);
+      return jsonResp({ok:true,say});
+    }
+    // kind === "move"
+    const moves=llmLegalMoves(board,toPlace);
+    if(!moves.length)return jsonResp({error:"no moves"},400);
+    const list=moves.map((m,i)=>i+": "+llmMoveText(m)).join("\n");
+    const text=await llmRun(env,[
+      {role:"system",content:llmPersona(lang)+
+        "\nIt is your turn. Choose ONE move from the numbered legal moves. "+
+        "Prefer moves that remove a human piece, make a mill, or block the human's mill. "+
+        "Answer with ONLY a JSON object like {\"move\":3,\"say\":\"...\"} where say is one short playful sentence about your move. No other text."},
+      ...history,
+      {role:"user",content:stateText+"\nLegal moves:\n"+list+
+        "\nYour JSON:"}],160);
+    const parsed=llmParseJson(text);
+    let idx=parsed&&Number.isInteger(parsed.move)?parsed.move:-1;
+    if(idx<0||idx>=moves.length){
+      // Last resort: first number in the reply that is a valid index,
+      // else prefer a capturing move so play stays sensible.
+      const nums=String(text).match(/\d+/g)||[];
+      idx=nums.map(Number).find(n=>n>=0&&n<moves.length);
+      if(idx===undefined){
+        const cap=moves.findIndex(m=>m.remove!==null);
+        idx=cap>=0?cap:0;
+      }
+    }
+    let say=llmCleanSay(parsed&&parsed.say,lang);
+    if(!say){ // small models sometimes answer with only the move number
+      const lines=lang==="en"
+        ?(moves[idx].remove!==null?["Got one of yours! 😏","That piece is mine now!"]
+          :["Your move!","Let's see what you do now…","Hmm, interesting…"])
+        :(moves[idx].remove!==null?["یکی از مهره‌هات رو گرفتم! 😏","این مهره دیگه مال منه!"]
+          :["نوبت توئه!","ببینم حالا چیکار می‌کنی…","هوم، جالب شد…"]);
+      say=lines[Math.floor(Math.random()*lines.length)];
+    }
+    return jsonResp({ok:true,move:moves[idx],say});
+  }catch(e){
+    return jsonResp({error:"ai_unavailable"},503);
+  }
+}
+
 export default {
   async fetch(request,env){
     const url=new URL(request.url);
@@ -1357,6 +1507,7 @@ export default {
       const id=env.GAMES.idFromName(room);
       return env.GAMES.get(id).fetch(request);
     }
+    if(url.pathname==="/api/llm")return handleLlm(request,env);
     if(url.pathname.startsWith("/api/")||url.pathname==="/tg/webhook"){
       const cfgStub=env.GAMES.get(env.GAMES.idFromName("__config__"));
       return cfgStub.fetch(request);
@@ -1372,4 +1523,4 @@ export { applyClick, freshGame, randomSeat, swapSeatData, normalizeChannelInput,
   BOT_URL, SITE_URL, genericInviteText, inviteShareUrl, inviteMenuText, inviteMenuKeyboard,
   entryKeyboard,
   broadcastTargets, broadcastDraftFromMessage, broadcastPayload,
-  broadcastConfirmKeyboard };
+  broadcastConfirmKeyboard, llmLegalMoves, llmParseJson, handleLlm };
