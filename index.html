@@ -69,12 +69,12 @@ body.onlineStarted #board{width:min(92vw,480px)}
 #retryBtn{display:none;background:var(--gold);color:#171204;font-weight:800;border:0;border-radius:999px;padding:12px 22px;margin-bottom:14px;cursor:pointer}body.connFailed #retryBtn{display:block}
 #leaveBtn{display:none;position:fixed;top:14px;inset-inline-start:14px;z-index:20;background:#26262e;color:var(--text);border:1px solid var(--gold);border-radius:999px;padding:14px 20px;font-weight:800;cursor:pointer}
 body.onlineStarted #leaveBtn{display:block}
-body.onlineStarted #chatBox{display:block}
+body.onlineStarted #chatBox,body.llmStarted #chatBox{display:block}
 .turnName{color:var(--gold2)!important;font-weight:800}
 #nameModal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:40;align-items:center;justify-content:center;padding:18px;padding-bottom:calc(18px + var(--kb));overflow-y:auto}
 
-body.onlineStarted{padding-bottom:calc(96px + var(--kb))}
-body.onlineStarted #chatRow{position:fixed;bottom:calc(14px + var(--kb));transition:bottom .18s ease;left:50%;transform:translateX(-50%);width:min(94vw,560px);z-index:22;background:rgba(21,21,26,.92);backdrop-filter:blur(10px);border:1px solid #3a3524;border-radius:999px;padding:6px;margin:0;box-shadow:0 8px 28px rgba(0,0,0,.55)}
+body.onlineStarted,body.llmStarted{padding-bottom:calc(96px + var(--kb))}
+body.onlineStarted #chatRow,body.llmStarted #chatRow{position:fixed;bottom:calc(14px + var(--kb));transition:bottom .18s ease;left:50%;transform:translateX(-50%);width:min(94vw,560px);z-index:22;background:rgba(21,21,26,.92);backdrop-filter:blur(10px);border:1px solid #3a3524;border-radius:999px;padding:6px;margin:0;box-shadow:0 8px 28px rgba(0,0,0,.55)}
 #danmakuLayer{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:24}
 .danmaku{position:absolute;top:18%;left:100%;white-space:nowrap;max-width:86vw;overflow:hidden;text-overflow:ellipsis;padding:9px 16px;border-radius:999px;font-weight:800;box-shadow:0 6px 22px rgba(0,0,0,.5);animation:danmakuFly 6.5s linear forwards}
 .danmaku.me{background:var(--gold);color:#171204}
@@ -146,17 +146,17 @@ const POS=[[0,0],[3,0],[6,0],[1,1],[3,1],[5,1],[2,2],[3,2],[4,2],[0,3],[1,3],[2,
 const ADJ=[[1,9],[0,2,4],[1,14],[4,10],[1,3,5,7],[4,13],[7,11],[4,6,8],[7,12],[0,10,21],[3,9,11,18],[6,10,15],[8,13,17],[5,12,14,20],[2,13,23],[11,16],[15,17,19],[12,16],[10,19],[16,18,20,22],[13,19],[9,22],[19,21,23],[14,22]];
 const MILLS=[[0,1,2],[3,4,5],[6,7,8],[9,10,11],[12,13,14],[15,16,17],[18,19,20],[21,22,23],[0,9,21],[3,10,18],[6,11,15],[1,4,7],[16,19,22],[8,12,17],[5,13,20],[2,14,23]];
 const T={
- fa:{dir:"rtl",title:"دوز نه‌تایی",sub:"سه مهره در یک ردیف بچین و مهره‌ی حریف را حذف کن",ai:"🤖 بازی با هوش مصنوعی",two:"👥 دونفره",online:"🌐 آنلاین دونفره",wait:"منتظر حریفیم…",oppGone:"حریف قطع شد؛ منتظر برگشتنشیم…",reconnecting:"اتصالت قطع شد؛ دارم خودکار دوباره وصل می‌شم…",youOnline:"تو",opp:"حریف",reset:"شروع دوباره",resetAccept:"قبول شروع دوباره؟",resetReqOpp:"حریف درخواست شروع دوباره داده",resetWaiting:"منتظر قبول حریف",swapped:"رنگ‌ها عوض شد؛ این دست تو ",p1:"طلایی",p2:"مشکی",you:"تو (طلایی)",cpu:"هوش مصنوعی (مشکی)",lvl:"سطح هوش مصنوعی:",easy:"آسان",medium:"متوسط",hard:"سخت",
+ fa:{dir:"rtl",title:"دوز نه‌تایی",sub:"سه مهره در یک ردیف بچین و مهره‌ی حریف را حذف کن",ai:"🤖 بازی با هوش مصنوعی",two:"👥 دونفره",online:"🌐 آنلاین دونفره",wait:"منتظر حریفیم…",oppGone:"حریف قطع شد؛ منتظر برگشتنشیم…",reconnecting:"اتصالت قطع شد؛ دارم خودکار دوباره وصل می‌شم…",youOnline:"تو",opp:"حریف",reset:"شروع دوباره",resetAccept:"قبول شروع دوباره؟",resetReqOpp:"حریف درخواست شروع دوباره داده",resetWaiting:"منتظر قبول حریف",swapped:"رنگ‌ها عوض شد؛ این دست تو ",p1:"طلایی",p2:"مشکی",you:"تو (طلایی)",cpu:"هوش مصنوعی (مشکی)",llmName:"هوش مصنوعی واقعی (مشکی)",llmHello:"سلام! من هوش مصنوعی واقعی‌ام 🧠 هم بازی می‌کنم هم چت؛ تو طلایی هستی، شروع کن!",llmFallback:"الان به مدل وصل نشدم؛ این حرکت رو با موتور داخلی بازی زدم 🤖",llmChatFail:"الان نتونستم جواب بدم؛ یه کم دیگه دوباره بپرس 🙏",lvl:"سطح هوش مصنوعی:",easy:"آسان",medium:"متوسط",hard:"سخت",
    place:p=>`${p}: یک مهره بگذار`,move:p=>`${p}: مهره‌ات را حرکت بده`,fly:p=>`${p}: فقط سه مهره داری؛ به هر خانه‌ی خالی بپر`,remove:p=>`${p}: دوز شد! یک مهره‌ی حریف را حذف کن`,win:p=>`🏆 ${p} برنده شد!`,draw:"🤝 مساوی شد؛ ۱۰۰ حرکت بدون حذف مهره",thinking:"هوش مصنوعی دارد فکر می‌کند…",
    foot:"ساخته‌شده با وایب‌کدینگ ✨",leave:"خروج",chatPh:"پیام بنویس…",send:"ارسال",newMsg:"پیام تازه ↓",typing:n=>n+" داره می‌نویسه…",nameTitle:"اسمت چیه؟",namePh:"نام تو",startGame:"شروع بازی",back:"بازگشت",player:"بازیکن",connFail:"اتصال برقرار نشد؛ شاید اتاق پر باشد یا اینترنت قطع است.",retry:"تلاش دوباره",inviteRoom:"📨 دعوت دوست به این اتاق",inviteFriend:"📨 دعوت دوست به بازی",shareRoom:"🎲 چالش دوز نه‌تایی (آسیاب)! یک اتاق بازی ساختم و منتظرتم؛ روی لینک بزن تا وارد بازی شوی و شروع کنیم 👇",shareGeneric:"🎲 دوز نه‌تایی (آسیاب) را آنلاین با دوست‌هایت بازی کن! دونفره‌ی آنلاین، دونفره روی یک گوشی و بازی با هوش مصنوعی — بدون نصب، مستقیم توی تلگرام.\n🌐 معرفی بازی: https://hamedshahi5.github.io/morris-site/",helpTitle:"راهنمای بازی",helpClose:"بستن",helpBody:"<p>هر بازیکن ۹ مهره دارد. اول مهره‌ها را یکی‌یکی روی نقطه‌ها بگذارید.</p><p>هر وقت سه مهره‌ی خودت را در یک ردیف چیدی (دوز)، یک مهره از حریف بردار؛ مهره‌ای که خودش در دوز است فقط وقتی برداشته می‌شود که مهره‌ی آزاد دیگری نباشد.</p><p>بعد از چیدن همه‌ی مهره‌ها، نوبتی مهره‌ات را به نقطه‌ی خالیِ کنارش حرکت بده. وقتی فقط سه مهره برایت ماند، می‌توانی به هر نقطه‌ی خالی پرواز کنی.</p><p>برنده کسی است که حریفش را به دو مهره برساند یا راه حرکتش را ببندد.</p>"},
- en:{dir:"ltr",title:"Nine Men's Morris",sub:"Form a mill of three to remove an opponent's piece",ai:"🤖 Play vs AI",two:"👥 Two players",online:"🌐 Online 2P",wait:"Waiting for opponent…",oppGone:"Opponent disconnected; waiting for them to return…",reconnecting:"Your connection dropped; reconnecting automatically…",youOnline:"You",opp:"Opponent",reset:"New game",resetAccept:"Accept restart?",resetReqOpp:"Opponent asked to restart",resetWaiting:"Waiting for opponent to accept",swapped:"Colours swapped; this game you are ",p1:"Gold",p2:"Black",you:"You (Gold)",cpu:"AI (Black)",lvl:"AI level:",easy:"Easy",medium:"Medium",hard:"Hard",
+ en:{dir:"ltr",title:"Nine Men's Morris",sub:"Form a mill of three to remove an opponent's piece",ai:"🤖 Play vs AI",two:"👥 Two players",online:"🌐 Online 2P",wait:"Waiting for opponent…",oppGone:"Opponent disconnected; waiting for them to return…",reconnecting:"Your connection dropped; reconnecting automatically…",youOnline:"You",opp:"Opponent",reset:"New game",resetAccept:"Accept restart?",resetReqOpp:"Opponent asked to restart",resetWaiting:"Waiting for opponent to accept",swapped:"Colours swapped; this game you are ",p1:"Gold",p2:"Black",you:"You (Gold)",cpu:"AI (Black)",llmName:"Real AI (Black)",llmHello:"Hi! I am a real AI 🧠 I play and chat — you are Gold, you start!",llmFallback:"I could not reach the model; I played this move with the built-in engine 🤖",llmChatFail:"I could not reply right now; ask again in a bit 🙏",lvl:"AI level:",easy:"Easy",medium:"Medium",hard:"Hard",
    place:p=>`${p}: place a piece`,move:p=>`${p}: move a piece`,fly:p=>`${p}: only three left — fly to any empty point`,remove:p=>`${p}: mill! Remove an opponent's piece`,win:p=>`🏆 ${p} wins!`,draw:"🤝 Draw — 100 moves without a capture",thinking:"AI is thinking…",
    foot:"Built with vibe coding ✨",leave:"Leave",chatPh:"Type a message…",send:"Send",newMsg:"New message ↓",typing:n=>n+" is typing…",nameTitle:"What's your name?",namePh:"Your name",startGame:"Start game",back:"Back",player:"Player",connFail:"Could not connect — the room may be full, or the connection is down.",retry:"Try again",inviteRoom:"📨 Invite a friend to this room",inviteFriend:"📨 Invite a friend to play",shareRoom:"🎲 Nine Men's Morris challenge! I made a game room and I'm waiting for you — tap the link to join and let's play 👇",shareGeneric:"🎲 Play Nine Men's Morris online with your friends! Online 2-player, same-phone 2-player and vs AI — no install, right inside Telegram.\n🌐 About the game: https://hamedshahi5.github.io/morris-site/",helpTitle:"How to play",helpClose:"Close",helpBody:"<p>Each player has 9 pieces. First, place them one by one on the points.</p><p>Whenever you line up three of your pieces (a mill), remove one opponent piece. A piece inside a mill can only be taken when no free piece remains.</p><p>After all pieces are placed, take turns moving a piece to an adjacent empty point. With only three pieces left, you can fly to any empty point.</p><p>You win by reducing your opponent to two pieces or blocking all their moves.</p>"}
 };
 const memStore={};
 function storeGet(k){try{return localStorage.getItem(k);}catch(e){return k in memStore?memStore[k]:null;}}
 function storeSet(k,v){memStore[k]=v;try{localStorage.setItem(k,v);}catch(e){}}
-let lang=storeGet("morris-lang")==="en"?"en":"fa", vsAI=true, online=false, myPlayer=0, ws=null, oppJoined=false, oppOnline=false;
+let lang=storeGet("morris-lang")==="en"?"en":"fa", vsAI=true, llmMode=false, online=false, myPlayer=0, ws=null, oppJoined=false, oppOnline=false;
 let aiLevel=["easy","medium","hard"].includes(storeGet("morris-ai-level"))?storeGet("morris-ai-level"):"medium";
 let myName=storeGet("morris-name")||"", oppName="", chatMsgs=[], typingUntil=0, pendingRoom=null;
 let reconnecting=false, reconnectTimer=null, reconnectDelay=1000, pingTimer=null, onlineRoom="", onlineToken="";
@@ -301,6 +301,57 @@ function chooseAiMove(state,moves,level){
     if(s>best+0.001){best=s;cands=[m];}else if(Math.abs(s-best)<=0.001)cands.push(m);}
   return cands[Math.floor(Math.random()*cands.length)];
 }
+
+const LLM_API="https://morris-online.o8jmoayb87zsv-hymnje7vqj.workers.dev/api/llm";
+let llmFallbackNoted=false;
+function llmHistory(){return chatMsgs.slice(-8).map(e=>({from:e.from,text:e.text}));}
+function pushChat(from,name,text,danmaku){
+  const entry={from,name,text,ts:Date.now()};
+  chatMsgs.push(entry);if(chatMsgs.length>200)chatMsgs=chatMsgs.slice(-200);
+  renderChat(from===1);
+  if(danmaku)spawnDanmaku(entry);
+  if(from===2){sfx.chat();buzz(15);}
+}
+async function llmFetch(payload){
+  const ctl=new AbortController();
+  const timer=setTimeout(()=>ctl.abort(),25000);
+  try{
+    const r=await fetch(LLM_API,{method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify(payload),signal:ctl.signal});
+    const data=await r.json().catch(()=>null);
+    if(!r.ok||!data||!data.ok)throw new Error("llm "+r.status);
+    return data;
+  }finally{clearTimeout(timer);}
+}
+function applyAiMoveObject(m,say){
+  const next=applyMove({b:board.slice(),place:toPlace.slice()},2,m);
+  board=next.b;toPlace=next.place;selected=null;mustRemove=false;
+  sfx.place();if(m.remove!==null){sfx.mill();buzz([25,40,25]);setTimeout(()=>{sfx.capture();buzz(45);},180);}
+  if(say)pushChat(2,T[lang].llmName,say,true);
+  finishTurn(m.remove!==null);
+}
+async function llmMove(gen){
+  const state={b:board.slice(),place:toPlace.slice()};
+  const moves=legalMoves(board,2,toPlace[1]);
+  if(!moves.length){winner=1;playWinLose(1);render();return;}
+  try{
+    const data=await llmFetch({kind:"move",lang,board:state.b,toPlace:state.place,
+      history:llmHistory()});
+    if(gen!==aiGen||online||!llmMode||winner||turn!==2)return;
+    const m=data.move;
+    const legal=m&&moves.some(x=>x.from===m.from&&x.to===m.to&&x.remove===m.remove);
+    if(!legal)throw new Error("illegal llm move");
+    applyAiMoveObject(m,typeof data.say==="string"?data.say.slice(0,160):"");
+  }catch(e){
+    if(gen!==aiGen||online||!llmMode||winner||turn!==2)return;
+    // Free allowance exhausted or network down: the built-in engine
+    // plays this move so the game never stalls.
+    const m=chooseAiMove(state,moves,"medium");
+    applyAiMoveObject(m,llmFallbackNoted?"":T[lang].llmFallback);
+    llmFallbackNoted=true;
+  }
+}
 function aiMove(){
   const state={b:board.slice(),place:toPlace.slice()};
   const moves=legalMoves(board,2,toPlace[1]); if(!moves.length){winner=1;playWinLose(1);render();return;}
@@ -316,7 +367,9 @@ function finishTurn(captured){
   if(quietMoves>=100){winner=-1;render();return;}
   turn=other;render();
   if(vsAI&&turn===2&&!winner){aiBusy=true;render();const gen=aiGen;
-    aiTimer=setTimeout(()=>{aiTimer=null;if(gen!==aiGen||online||!vsAI||winner||turn!==2)return;aiBusy=false;aiMove();},450);}
+    aiTimer=setTimeout(()=>{aiTimer=null;if(gen!==aiGen||online||!vsAI||winner||turn!==2)return;
+      if(llmMode){llmMove(gen).finally(()=>{if(gen===aiGen){aiBusy=false;render();}});}
+      else{aiBusy=false;aiMove();}},450);}
 }
 function afterAction(i){
   if(inMill(board,i,turn)&&count(3-turn)>0){sfx.mill();buzz([25,40,25]);mustRemove=true;selected=null;render();}
@@ -360,13 +413,14 @@ function click(i){
     board[selected]=0;board[i]=turn;sfx.place();afterAction(i);return;}
   if(selected!==null&&board[i]===0){selected=null;render();}
 }
-function pname(p){const t=T[lang];if(online){if(!myPlayer)return p===1?t.p1:t.p2;const n=p===myPlayer?myName:oppName;return (n||(p===myPlayer?t.youOnline:t.opp))+" ("+(p===1?t.p1:t.p2)+")";}return vsAI?(p===1?t.you:t.cpu+" • "+t[aiLevel]):(p===1?t.p1:t.p2);}
+function pname(p){const t=T[lang];if(online){if(!myPlayer)return p===1?t.p1:t.p2;const n=p===myPlayer?myName:oppName;return (n||(p===myPlayer?t.youOnline:t.opp))+" ("+(p===1?t.p1:t.p2)+")";}return vsAI?(p===1?t.you:llmMode?t.llmName:t.cpu+" • "+t[aiLevel]):(p===1?t.p1:t.p2);}
 function render(){
   document.body.classList.toggle("onlineStarted",online);
+  document.body.classList.toggle("llmStarted",llmMode&&!online);
   document.body.classList.toggle("waitingOpp",online&&!oppJoined);document.body.classList.toggle("connFailed",online&&connFailed);
   const t=T[lang];document.documentElement.lang=lang;document.documentElement.dir=t.dir;
   document.getElementById("title").textContent=t.title;document.getElementById("subtitle").textContent=t.sub;{const acc=online&&myPlayer&&resetReqBy&&resetReqBy!==myPlayer;resetBtn.textContent=acc?"✓ "+t.resetAccept:"↻";resetBtn.classList.toggle("accept",!!acc);resetBtn.classList.toggle("waiting",!!(online&&resetReqBy&&resetReqBy===myPlayer));resetBtn.title=acc?t.resetAccept:t.reset;resetBtn.setAttribute("aria-label",resetBtn.title);}langBtn.textContent=lang==="fa"?"English":"فارسی";foot.textContent=t.foot;
-  {const bar=document.getElementById("aiLevelBar");bar.classList.toggle("show",vsAI&&!online);document.getElementById("lvlLabel").textContent=t.lvl;for(const lv of["easy","medium","hard"]){const b=document.getElementById("lvl"+lv[0].toUpperCase()+lv.slice(1));b.textContent=t[lv];b.classList.toggle("on",aiLevel===lv);b.setAttribute("aria-pressed",aiLevel===lv?"true":"false");}}
+  {const bar=document.getElementById("aiLevelBar");bar.classList.toggle("show",vsAI&&!online&&!llmMode);document.getElementById("lvlLabel").textContent=t.lvl;for(const lv of["easy","medium","hard"]){const b=document.getElementById("lvl"+lv[0].toUpperCase()+lv.slice(1));b.textContent=t[lv];b.classList.toggle("on",aiLevel===lv);b.setAttribute("aria-pressed",aiLevel===lv?"true":"false");}}
   document.getElementById("leaveBtn").textContent=t.leave;
   document.getElementById("chatInput").placeholder=t.chatPh;
   document.getElementById("chatSend").textContent=t.send;
@@ -546,10 +600,10 @@ function spawnDanmaku(entry){
   const layer=document.getElementById("danmakuLayer");
   if(!layer||!entry||!entry.text)return;
   const d=document.createElement("div");
-  d.className="danmaku "+(entry.from===myPlayer?"me":"them");
+  d.className="danmaku "+(entry.from===(llmMode?1:myPlayer)?"me":"them");
   d.style.top=(12+(danmakuLane++%4)*9)+"%";
   const b=document.createElement("b");
-  b.textContent=entry.name||(entry.from===myPlayer?myName:oppName)||"";
+  b.textContent=entry.name||(entry.from===(llmMode?1:myPlayer)?myName:oppName)||"";
   const sp=document.createElement("span");sp.textContent=entry.text;d.appendChild(b);d.appendChild(sp);
   layer.appendChild(d);
   setTimeout(()=>d.remove(),6800);
@@ -557,7 +611,7 @@ function spawnDanmaku(entry){
 }
 function renderTyping(){
   const el=document.getElementById("typingLine");
-  el.textContent=Date.now()<typingUntil?T[lang].typing(oppName||T[lang].opp):"";
+  el.textContent=Date.now()<typingUntil?T[lang].typing(llmMode?T[lang].llmName:(oppName||T[lang].opp)):"";
   if(typingTimer){clearTimeout(typingTimer);typingTimer=null;}
   if(Date.now()<typingUntil)typingTimer=setTimeout(()=>{typingTimer=null;renderTyping();},2600);
 }
@@ -568,8 +622,8 @@ function renderChat(scroll){
   log.innerHTML="";
   for(const e of chatMsgs.slice(-200)){
     const d=document.createElement("div");
-    d.className="chatMsg "+(e.from===myPlayer?"me":"them");
-    const b=document.createElement("b");b.textContent=e.name||(e.from===myPlayer?myName:oppName)||"";
+    d.className="chatMsg "+(e.from===(llmMode?1:myPlayer)?"me":"them");
+    const b=document.createElement("b");b.textContent=e.name||(e.from===(llmMode?1:myPlayer)?myName:oppName)||"";
     d.appendChild(b);d.appendChild(document.createTextNode(e.text));
     log.appendChild(d);
   }
@@ -577,10 +631,28 @@ function renderChat(scroll){
   else document.getElementById("newMsgBtn").style.display="block";
 }
 document.getElementById("newMsgBtn").onclick=()=>renderChat(true);
+async function llmChat(text){
+  typingUntil=Date.now()+30000;renderTyping();
+  try{
+    const data=await llmFetch({kind:"chat",lang,message:text,
+      board:board.slice(),toPlace:toPlace.slice(),history:llmHistory()});
+    typingUntil=0;renderTyping();
+    if(llmMode&&data.say)pushChat(2,T[lang].llmName,String(data.say).slice(0,300),true);
+  }catch(e){
+    typingUntil=0;renderTyping();
+    if(llmMode)pushChat(2,T[lang].llmName,T[lang].llmChatFail,false);
+  }
+}
 function sendChat(){
   const inp=document.getElementById("chatInput");
   const text=inp.value.trim().slice(0,300);
   if(!text)return;
+  if(llmMode&&!online){
+    inp.value="";
+    pushChat(1,myName||T[lang].youOnline,text,false);
+    llmChat(text);
+    return;
+  }
   if(!ws||ws.readyState!==1){
     const el=document.getElementById("typingLine");
     el.textContent=lang==="fa"?"⚠️ اتصال قطع است؛ پیام ارسال نشد.":"⚠️ Disconnected — message not sent.";
@@ -627,7 +699,7 @@ for(const id of ["chatInput","nameInput"]){
 updateKeyboardOffset();
 document.getElementById("leaveBtn").onclick=()=>{
   if(ws&&ws.readyState===1)ws.send(JSON.stringify({type:"leave"}));
-  setTimeout(()=>{leaveOnline();vsAI=true;history.replaceState(null,"",location.pathname);chatMsgs=[];renderChat(true);reset();},150);
+  setTimeout(()=>{leaveOnline();vsAI=true;llmMode=false;history.replaceState(null,"",location.pathname);chatMsgs=[];renderChat(true);reset();},150);
 };
 function setChecking(on){
   const el=document.getElementById("checkingOverlay");
@@ -897,7 +969,9 @@ if(startPlay&&/^[0-9a-f]{32,64}$/.test(startPlay)){
 if(startRoom&&/^[A-Za-z0-9]{4,12}$/.test(startRoom))gateThenName(startRoom.toUpperCase());
 else if(startMode==="online")gateThenName(null);
 else if(startMode==="2p"){vsAI=false;reset();}
-else if(startMode==="ai"){vsAI=true;reset();}
+else if(startMode==="ai"){vsAI=true;llmMode=false;reset();}
+else if(startMode==="llm"){vsAI=true;llmMode=true;chatMsgs=[];reset();
+  pushChat(2,T[lang].llmName,T[lang].llmHello,false);}
 </script>
 <button class="helpBtn" id="helpBtn" aria-label="راهنما"><svg viewBox="5.5 4.5 13 16" width="34" height="42" fill="none" stroke="#1a1608" stroke-width="2.6" stroke-linecap="round"><path d="M9.2 9a2.8 2.8 0 1 1 4.1 2.5c-.9.4-1.3 1-1.3 2.2"/><circle cx="12" cy="17.6" r="1" fill="#1a1608" stroke="none"/></svg></button>
 <div id="helpModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:30;align-items:center;justify-content:center;padding:18px">
