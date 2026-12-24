@@ -1458,7 +1458,7 @@ async function handleLlm(request,env){
       {role:"system",content:llmPersona(lang)+
         "\nIt is your turn. Choose ONE move from the numbered legal moves. "+
         "Prefer moves that remove a human piece, make a mill, or block the human's mill. "+
-        "Answer with ONLY a JSON object like {\"move\":3,\"say\":\"...\"} where say is one short playful sentence about your move. No other text."},
+        "Answer with ONLY a JSON object like {\"move\":3,\"say\":\"...\"} where say is REQUIRED: one short playful sentence about your move, written in "+(lang==="en"?"English":"Persian (Farsi)")+", never empty. Example: {\"move\":3,\"say\":\""+(lang==="en"?"Nice try, watch this!":"خوب اومدی، حالا اینو ببین!")+"\"}. No other text."},
       ...history,
       {role:"user",content:stateText+"\nLegal moves:\n"+list+
         "\nYour JSON:"}],160);
