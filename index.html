@@ -344,8 +344,11 @@ async function llmMove(gen){
   // A remark is allowed only occasionally; captures may always speak.
   const allowSay=llmMoveCount>1&&llmMoveCount%6===0;
   try{
-    const data=await llmFetch({kind:"move",lang,board:state.b,toPlace:state.place,
-      history:llmHistory(),allowSay},30000);
+    let data;
+    try{data=await llmFetch({kind:"move",lang,board:state.b,toPlace:state.place,
+      history:llmHistory(),allowSay},30000);}
+    catch(e1){data=await llmFetch({kind:"move",lang,board:state.b,toPlace:state.place,
+      history:llmHistory(),allowSay},30000);}
     if(gen!==aiGen||online||!llmMode||winner||turn!==2)return;
     const m=data.move;
     const legal=m&&moves.some(x=>x.from===m.from&&x.to===m.to&&x.remove===m.remove);
@@ -645,7 +648,7 @@ async function llmChat(text,history){
   typingUntil=Date.now()+40000;renderTyping();
   // One automatic retry: a single dropped request must not leave the
   // player's message unanswered.
-  for(let attempt=0;attempt<2;attempt++){
+  for(let attempt=0;attempt<3;attempt++){
     try{
       const data=await llmFetch({kind:"chat",lang,message:text,
         board:board.slice(),toPlace:toPlace.slice(),history},35000);
@@ -653,7 +656,7 @@ async function llmChat(text,history){
       if(llmMode&&data.say)pushChat(2,T[lang].llmName,String(data.say).slice(0,300),true);
       return;
     }catch(e){
-      if(attempt===0)await new Promise(r=>setTimeout(r,900));
+      if(attempt<2)await new Promise(r=>setTimeout(r,900*(attempt+1)));
     }
   }
   typingUntil=0;renderTyping();
